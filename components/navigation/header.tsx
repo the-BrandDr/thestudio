@@ -41,6 +41,8 @@ function HeaderContent() {
   return (
     <>
       <header className="fixed top-0 left-0 right-0 z-[110] backdrop-blur-md bg-[var(--bg-main)]/90 border-b border-transparent transition-colors">
+      
+      
         <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-8 h-20 flex items-center justify-between">
           <Link href="/" className="group flex items-center shrink-0" onClick={() => setMobileMenuOpen(false)}>
             <div className="relative h-7 sm:h-8 w-28 sm:w-32 flex items-center">
@@ -100,6 +102,7 @@ function HeaderContent() {
             </button>
           </div>
         </div>
+        
       </header>
 
       {mobileMenuOpen && (

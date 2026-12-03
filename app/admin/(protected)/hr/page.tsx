@@ -252,6 +252,7 @@ export default function HRAndWorkspaceSuite() {
     return () => window.removeEventListener("lavie:chat-read-updated", onRead);
   }, []);
   const [activitySearch, setActivitySearch] = React.useState("");
+  const [activityDeptFilter, setActivityDeptFilter] = React.useState("ALL");
   const [activityModuleFilter, setActivityModuleFilter] = React.useState("ALL");
   const [activityPage, setActivityPage] = React.useState(1);
 
@@ -2934,7 +2935,7 @@ export default function HRAndWorkspaceSuite() {
                     .map((act, i) => (
                       <tr key={act.id || i} className="hover:bg-[var(--bg-main)]/50">
                         <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--text-muted)] whitespace-nowrap">
-                          <FormattedDate date={act.created_at} showTime />
+                          <FormattedDate date={act.created_at} dateString={act.created_at} showTime />
                         </td>
                         <td className="py-2.5 px-3 font-semibold">
                           {act.staff_name}{" "}
