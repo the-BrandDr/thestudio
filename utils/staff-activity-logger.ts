@@ -43,7 +43,7 @@ export function getCachedStaffActivities(): any[] {
   }
 }
 
-export async function fetchMergedStaffActivities(limit = 150): Promise<any[]> {
+export async function fetchMergedStaffActivities(limit = 1000): Promise<any[]> {
   let apiRows: any[] = [];
   if (typeof window !== "undefined") {
     try {

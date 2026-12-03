@@ -255,10 +255,12 @@ export default function HRAndWorkspaceSuite() {
   const [activityDeptFilter, setActivityDeptFilter] = React.useState("ALL");
   const [activityModuleFilter, setActivityModuleFilter] = React.useState("ALL");
   const [activityPage, setActivityPage] = React.useState(1);
+  const [activityDateFrom, setActivityDateFrom] = React.useState("");
+  const [activityDateTo, setActivityDateTo] = React.useState("");
 
   React.useEffect(() => {
     const syncHrActivities = () => {
-      fetchMergedStaffActivities(200)
+      fetchMergedStaffActivities(1000)
         .then((rows) => {
           if (Array.isArray(rows)) setHrActivities(rows);
         })
@@ -2878,61 +2880,103 @@ export default function HRAndWorkspaceSuite() {
       {/* =====================================================================
             STAFF ACTIVITY AUDIT LOG (STRICTLY HR & EXECUTIVES ONLY)
         ===================================================================== */}
-        {activeTab === "activity" && (canEditHR || isExecutive) && (
-          <div className="p-6 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)]/60 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display text-lg font-bold flex items-center gap-2">
-                  <Shield className="w-4 h-4 text-[#c7cb2d]" />
-                  <span>Studio Staff Activity & Audit Log</span>
-                </h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Confidential executive & HR audit trail of all staff actions across Finance, Vouchers, Leave, and Operations.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  value={activitySearch}
-                  onChange={(e) => setActivitySearch(e.target.value)}
-                  placeholder="Search staff, code, or action..."
-                  className="bg-[var(--bg-main)] border border-[var(--border-subtle)]/60 rounded-full px-3.5 py-1.5 text-xs"
-                />
-                <select
-                  value={activityDeptFilter}
-                  onChange={(e) => setActivityDeptFilter(e.target.value)}
-                  className="bg-[var(--bg-main)] border border-[var(--border-subtle)]/60 rounded-full px-3 py-1.5 text-xs"
-                >
-                  <option value="ALL">All Departments</option>
-                  {Object.keys(DEPARTMENT_JOB_TITLES).map((d) => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
+        {activeTab === "activity" && (canEditHR || isExecutive) && (() => {
+          const ITEMS_PER_PAGE = 20;
+          const filteredActivities = hrActivities.filter((a) => {
+            if (activityDeptFilter !== "ALL" && a.department !== activityDeptFilter) return false;
+            if (activityDateFrom || activityDateTo) {
+              const rawTs = a.created_at ? new Date(a.created_at).getTime() : 0;
+              if (!rawTs || isNaN(rawTs)) return false;
+              if (activityDateFrom && rawTs < new Date(activityDateFrom + "T00:00:00").getTime()) return false;
+              if (activityDateTo && rawTs > new Date(activityDateTo + "T23:59:59").getTime()) return false;
+            }
+            if (!activitySearch.trim()) return true;
+            const q = activitySearch.toLowerCase();
+            return `${a.staff_name || ""} ${a.staff_code || ""} ${a.action_type || ""} ${a.module || ""} ${a.description || ""} ${a.reference_code || ""}`
+              .toLowerCase()
+              .includes(q);
+          });
 
-            <div className="overflow-x-auto max-h-[540px] overflow-y-auto rounded-2xl border border-[var(--border-subtle)]/40">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-[var(--bg-card)] z-10">
-                  <tr className="border-b border-[var(--border-subtle)] text-[10px] font-mono uppercase text-[var(--text-dim)]">
-                    <th className="py-2.5 px-3">Timestamp</th>
-                    <th className="py-2.5 px-3">Staff Member</th>
-                    <th className="py-2.5 px-3">Department</th>
-                    <th className="py-2.5 px-3">Module</th>
-                    <th className="py-2.5 px-3">Action</th>
-                    <th className="py-2.5 px-3">Details / Reference</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]/40">
-                  {hrActivities
-                    .filter((a) => {
-                      if (activityDeptFilter !== "ALL" && a.department !== activityDeptFilter) return false;
-                      if (!activitySearch.trim()) return true;
-                      const q = activitySearch.toLowerCase();
-                      return `${a.staff_name || ""} ${a.staff_code || ""} ${a.action_type || ""} ${a.module || ""} ${a.description || ""} ${a.reference_code || ""}`
-                        .toLowerCase()
-                        .includes(q);
-                    })
-                    .map((act, i) => (
+          const totalPages = Math.max(1, Math.ceil(filteredActivities.length / ITEMS_PER_PAGE));
+          const safePage = Math.min(activityPage, totalPages);
+          const startIdx = (safePage - 1) * ITEMS_PER_PAGE;
+          const paginatedActivities = filteredActivities.slice(startIdx, startIdx + ITEMS_PER_PAGE);
+
+          return (
+            <div className="p-6 rounded-3xl bg-[var(--bg-card)] border border-[var(--border-subtle)]/60 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-lg font-bold flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-[#c7cb2d]" />
+                    <span>Studio Staff Activity & Audit Log</span>
+                  </h2>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Confidential executive & HR audit trail of all staff actions across Finance, Vouchers, Payroll, Leave, and Operations.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    value={activitySearch}
+                    onChange={(e) => { setActivitySearch(e.target.value); setActivityPage(1); }}
+                    placeholder="Search staff, code, or action..."
+                    className="bg-[var(--bg-main)] border border-[var(--border-subtle)]/60 rounded-full px-3.5 py-1.5 text-xs"
+                  />
+                  <select
+                    value={activityDeptFilter}
+                    onChange={(e) => { setActivityDeptFilter(e.target.value); setActivityPage(1); }}
+                    className="bg-[var(--bg-main)] border border-[var(--border-subtle)]/60 rounded-full px-3 py-1.5 text-xs"
+                  >
+                    <option value="ALL">All Departments</option>
+                    {Object.keys(DEPARTMENT_JOB_TITLES).map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    value={activityDateFrom}
+                    onChange={(e) => { setActivityDateFrom(e.target.value); setActivityPage(1); }}
+                    title="From Date"
+                    className="bg-[var(--bg-main)] border border-[var(--border-subtle)]/60 rounded-full px-3 py-1.5 text-xs"
+                  />
+                  <input
+                    type="date"
+                    value={activityDateTo}
+                    onChange={(e) => { setActivityDateTo(e.target.value); setActivityPage(1); }}
+                    title="To Date"
+                    className="bg-[var(--bg-main)] border border-[var(--border-subtle)]/60 rounded-full px-3 py-1.5 text-xs"
+                  />
+                  {(activitySearch || activityDeptFilter !== "ALL" || activityDateFrom || activityDateTo) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActivitySearch("");
+                        setActivityDeptFilter("ALL");
+                        setActivityDateFrom("");
+                        setActivityDateTo("");
+                        setActivityPage(1);
+                      }}
+                      className="px-3 py-1.5 rounded-full bg-red-500/15 text-red-400 text-xs font-bold cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="overflow-x-auto rounded-2xl border border-[var(--border-subtle)]/40">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead className="bg-[var(--bg-card)]">
+                    <tr className="border-b border-[var(--border-subtle)] text-[10px] font-mono uppercase text-[var(--text-dim)]">
+                      <th className="py-2.5 px-3">Timestamp</th>
+                      <th className="py-2.5 px-3">Staff Member</th>
+                      <th className="py-2.5 px-3">Department</th>
+                      <th className="py-2.5 px-3">Module</th>
+                      <th className="py-2.5 px-3">Action</th>
+                      <th className="py-2.5 px-3">Details / Reference</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-subtle)]/40">
+                    {paginatedActivities.map((act, i) => (
                       <tr key={act.id || i} className="hover:bg-[var(--bg-main)]/50">
                         <td className="py-2.5 px-3 font-mono text-[11px] text-[var(--text-muted)] whitespace-nowrap">
                           <FormattedDate date={act.created_at} dateString={act.created_at} showTime />
@@ -2958,18 +3002,46 @@ export default function HRAndWorkspaceSuite() {
                         </td>
                       </tr>
                     ))}
-                  {hrActivities.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="py-8 text-center text-[var(--text-muted)]">
-                        No staff activities recorded yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                    {paginatedActivities.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-[var(--text-muted)]">
+                          No staff activities match the selected filters.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
+                <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                  Showing {filteredActivities.length === 0 ? 0 : startIdx + 1}–{Math.min(startIdx + ITEMS_PER_PAGE, filteredActivities.length)} of {filteredActivities.length} activities
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setActivityPage((p) => Math.max(1, p - 1))}
+                    className="px-3.5 py-1.5 rounded-full bg-[var(--bg-main)] border border-[var(--border-subtle)]/60 font-bold disabled:opacity-40 cursor-pointer"
+                  >
+                    Previous
+                  </button>
+                  <span className="font-mono text-[11px] text-[var(--text-primary)]">
+                    Page {safePage} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setActivityPage((p) => Math.min(totalPages, p + 1))}
+                    className="px-3.5 py-1.5 rounded-full bg-[var(--bg-main)] border border-[var(--border-subtle)]/60 font-bold disabled:opacity-40 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {activeTab === "chat" && (
           <WhatsAppWorkplaceChat
