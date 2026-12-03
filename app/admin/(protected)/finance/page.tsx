@@ -276,6 +276,7 @@ export default function EnterpriseFinanceSuite() {
 
     const payload = {
       voucher_no: expNo,
+      staff_id: currentUser?.id || null,
       staff_name: directExpenseForm.vendor_name
         ? `[DIRECT] ${directExpenseForm.vendor_name}`
         : "[DIRECT] Finance Desk",
