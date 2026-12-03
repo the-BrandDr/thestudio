@@ -1,3 +1,4 @@
+import Script from "next/script";
 import { StudioStructuredData } from "@/components/seo/structured-data";
 // app/layout.tsx
 import { Analytics } from "@vercel/analytics/next";
@@ -130,6 +131,18 @@ export default function RootLayout({
           <CookieConsent />
         </ThemeProvider>
         <PublicPushInitializer />
+      
+        <Script
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-KQLQ58Z9"
+          strategy="afterInteractive"
+        />
+        <Script id="google-tag-init" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+          `}
+        </Script>
       </body>
     </html>
   );
