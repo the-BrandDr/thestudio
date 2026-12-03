@@ -405,76 +405,40 @@ export default function AdminOverviewAndOpenSpacePage() {
           return Array.from(seen.values());
         };
 
+        // Query the exact same canonical tables as Finance Desk so numbers always match 100%
         const [
-          tFinProjects,
-          tProjects,
-          tSalesRecords,
-          tClientProjects,
-          tFinInvoices,
+          tStudioProjects,
           tClientInvoices,
-          tInvoices,
-          tFinReceipts,
-          tClientReceipts,
-          tReceipts,
+          tPaymentReceipts,
           tVouchers,
-          tStudioExpenses,
-          tExpenses,
           tPayrollRuns,
-          tPayrollRecords,
-          tStaffPayroll,
           tInquiries,
           tContactMessages,
           tClientQuotes,
         ] = await Promise.all([
-          safeFetchTable("finance_projects"),
-          safeFetchTable("projects"),
-          safeFetchTable("sales_records"),
-          safeFetchTable("client_projects"),
-          safeFetchTable("finance_invoices"),
+          safeFetchTable("studio_projects"),
           safeFetchTable("client_invoices"),
-          safeFetchTable("invoices"),
-          safeFetchTable("finance_receipts"),
-          safeFetchTable("client_receipts"),
-          safeFetchTable("receipts"),
+          safeFetchTable("payment_receipts"),
           safeFetchTable("expense_vouchers"),
-          safeFetchTable("studio_expenses"),
-          safeFetchTable("expenses"),
           safeFetchTable("payroll_runs"),
-          safeFetchTable("payroll_records"),
-          safeFetchTable("staff_payroll"),
           safeFetchTable("contact_inquiries"),
           safeFetchTable("contact_messages"),
           safeFetchTable("client_quotes"),
         ]);
 
-        const allMergedProjects = mergeUniqueRows(tFinProjects, tProjects, tSalesRecords, tClientProjects);
-        const allMergedInvoices = mergeUniqueRows(tFinInvoices, tClientInvoices, tInvoices);
-        const allMergedReceipts = mergeUniqueRows(tFinReceipts, tClientReceipts, tReceipts);
-        const allMergedVouchers = mergeUniqueRows(voucherData || [], tVouchers, tStudioExpenses, tExpenses);
-        const allMergedPayroll = mergeUniqueRows(tPayrollRuns, tPayrollRecords, tStaffPayroll);
+        const allMergedVouchers = tVouchers.length > 0 ? tVouchers : (voucherData || []);
         const allMergedInquiries = mergeUniqueRows(tInquiries, tContactMessages, tClientQuotes);
 
-        // Also pull from /api/admin/overview-sync as a backup source, then merge non-destructively
-        let apiBackup: any = {};
-        try {
-          const apiRes = await fetch("/api/admin/overview-sync", { cache: "no-store" });
-          if (apiRes.ok) apiBackup = await apiRes.json();
-        } catch (_) {}
-
-        setExecData((prev) => {
-          const pickBest = (...candidates: any[][]) => {
-            const merged = mergeUniqueRows(...candidates);
-            return merged;
-          };
-
+        // Replace state directly with fresh DB rows (never merge stale sessionStorage prev.* rows)
+        setExecData(() => {
           const nextState = {
-            allLeaves: pickBest(leaveData || [], apiBackup.allLeaves || [], prev.allLeaves || []),
-            allVouchers: pickBest(allMergedVouchers, apiBackup.allVouchers || [], prev.allVouchers || []),
-            projects: pickBest(allMergedProjects, apiBackup.projects || [], prev.projects || []),
-            invoices: pickBest(allMergedInvoices, apiBackup.invoices || [], prev.invoices || []),
-            receipts: pickBest(allMergedReceipts, apiBackup.receipts || [], prev.receipts || []),
-            payroll: pickBest(allMergedPayroll, apiBackup.payroll || [], prev.payroll || []),
-            inquiries: pickBest(allMergedInquiries, apiBackup.inquiries || [], prev.inquiries || []),
+            allLeaves: leaveData || [],
+            allVouchers: allMergedVouchers,
+            projects: tStudioProjects,
+            invoices: tClientInvoices,
+            receipts: tPaymentReceipts,
+            payroll: tPayrollRuns,
+            inquiries: allMergedInquiries,
           };
 
           if (typeof window !== "undefined") {
