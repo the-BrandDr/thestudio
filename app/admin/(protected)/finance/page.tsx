@@ -1417,12 +1417,12 @@ export default function EnterpriseFinanceSuite() {
                   (vouchers || [])
                     .filter((v: any) => getVoucherStageMeta(v).isDisbursedOutflow)
                     .reduce((s: number, v: any) => s + Number(String(v.amount || 0).replace(/[^0-9.-]+/g, "")), 0) +
-                  (typeof payroll !== "undefined" ? payroll : [])
+                  (payrollList || [])
                     .filter((p: any) => ["disbursed", "paid", "completed"].includes(String(p.status || p.payment_status || "").toLowerCase()))
                     .reduce((s: number, p: any) => s + Number(String(p.net_pay ?? p.amount_paid ?? p.salary ?? p.gross_pay ?? 0).replace(/[^0-9.-]+/g, "")), 0)
                 ).toLocaleString()}</p>
               <p className="text-[10px] font-mono text-[var(--text-dim)] pt-1">
-                Expenses: ₦{(vouchers || []).filter((v: any) => getVoucherStageMeta(v).isDirectExpense).reduce((s: number, v: any) => s + Number(String(v.amount || 0).replace(/[^0-9.-]+/g, "")), 0).toLocaleString()} • Vouchers: ₦{(vouchers || []).filter((v: any) => getVoucherStageMeta(v).isDisbursedVoucher).reduce((s: number, v: any) => s + Number(String(v.amount || 0).replace(/[^0-9.-]+/g, "")), 0).toLocaleString()} • Salary Paid: ₦{(typeof payroll !== "undefined" ? payroll : []).filter((p: any) => ["disbursed", "paid", "completed"].includes(String(p.status || p.payment_status || "").toLowerCase())).reduce((s: number, p: any) => s + Number(String(p.net_pay ?? p.amount_paid ?? p.salary ?? p.gross_pay ?? 0).replace(/[^0-9.-]+/g, "")), 0).toLocaleString()}
+                Expenses: ₦{(vouchers || []).filter((v: any) => getVoucherStageMeta(v).isDirectExpense).reduce((s: number, v: any) => s + Number(String(v.amount || 0).replace(/[^0-9.-]+/g, "")), 0).toLocaleString()} • Vouchers: ₦{(vouchers || []).filter((v: any) => getVoucherStageMeta(v).isDisbursedVoucher).reduce((s: number, v: any) => s + Number(String(v.amount || 0).replace(/[^0-9.-]+/g, "")), 0).toLocaleString()} • Salary Paid: ₦{(payrollList || []).filter((p: any) => ["disbursed", "paid", "completed"].includes(String(p.status || p.payment_status || "").toLowerCase())).reduce((s: number, p: any) => s + Number(String(p.net_pay ?? p.amount_paid ?? p.salary ?? p.gross_pay ?? 0).replace(/[^0-9.-]+/g, "")), 0).toLocaleString()}
               </p>
             </div>
 
@@ -1438,7 +1438,7 @@ export default function EnterpriseFinanceSuite() {
                     (vouchers || [])
                       .filter((v: any) => getVoucherStageMeta(v).isDisbursedOutflow)
                       .reduce((s: number, v: any) => s + Number(String(v.amount || 0).replace(/[^0-9.-]+/g, "")), 0) +
-                    (typeof payroll !== "undefined" ? payroll : [])
+                    (payrollList || [])
                       .filter((p: any) => ["disbursed", "paid", "completed"].includes(String(p.status || p.payment_status || "").toLowerCase()))
                       .reduce((s: number, p: any) => s + Number(String(p.net_pay ?? p.amount_paid ?? p.salary ?? p.gross_pay ?? 0).replace(/[^0-9.-]+/g, "")), 0)
                   )

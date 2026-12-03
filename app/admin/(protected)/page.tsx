@@ -419,6 +419,7 @@ export default function AdminOverviewAndOpenSpacePage() {
           tVouchers,
           tStudioExpenses,
           tExpenses,
+          tPayrollRuns,
           tPayrollRecords,
           tStaffPayroll,
           tInquiries,
@@ -438,6 +439,7 @@ export default function AdminOverviewAndOpenSpacePage() {
           safeFetchTable("expense_vouchers"),
           safeFetchTable("studio_expenses"),
           safeFetchTable("expenses"),
+          safeFetchTable("payroll_runs"),
           safeFetchTable("payroll_records"),
           safeFetchTable("staff_payroll"),
           safeFetchTable("contact_inquiries"),
@@ -449,7 +451,7 @@ export default function AdminOverviewAndOpenSpacePage() {
         const allMergedInvoices = mergeUniqueRows(tFinInvoices, tClientInvoices, tInvoices);
         const allMergedReceipts = mergeUniqueRows(tFinReceipts, tClientReceipts, tReceipts);
         const allMergedVouchers = mergeUniqueRows(voucherData || [], tVouchers, tStudioExpenses, tExpenses);
-        const allMergedPayroll = mergeUniqueRows(tPayrollRecords, tStaffPayroll);
+        const allMergedPayroll = mergeUniqueRows(tPayrollRuns, tPayrollRecords, tStaffPayroll);
         const allMergedInquiries = mergeUniqueRows(tInquiries, tContactMessages, tClientQuotes);
 
         // Also pull from /api/admin/overview-sync as a backup source, then merge non-destructively
@@ -1354,7 +1356,7 @@ export default function AdminOverviewAndOpenSpacePage() {
     const voucherOutflow = directExpensesOutflow + disbursedVouchersOutflow;
 
     const disbursedPayroll = payrollInWindow.filter((p) =>
-      ["disbursed", "paid", "completed", "cleared", "approved"].includes(
+      ["disbursed", "paid", "completed", "cleared"].includes(
         String(p?.status || p?.payment_status || "").toLowerCase()
       )
     );
