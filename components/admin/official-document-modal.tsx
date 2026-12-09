@@ -96,11 +96,11 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
       invoicePages.push({ items: lineItems, showSummary: true });
     } else {
       // Page 1 holds 9 items comfortably with clean bottom margin above footer
-      invoicePages.push({ items: lineItems.slice(0, 8), showSummary: false });
-      let cursor = 8;
+      invoicePages.push({ items: lineItems.slice(0, 7), showSummary: false });
+      let cursor = 7;
       while (cursor < lineItems.length) {
         const remaining = lineItems.length - cursor;
-        if (remaining <= 7) {
+        if (remaining <= 6) {
           // Fits items + summary + payment boxes on the final page
           invoicePages.push({ items: lineItems.slice(cursor), showSummary: true });
           cursor = lineItems.length;
@@ -143,6 +143,9 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
         return;
       }
 
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
       const pdf = new JsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
 
       for (let i = 0; i < pageNodes.length; i++) {
@@ -154,6 +157,9 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
           width: 794,
           height: 1122,
           windowWidth: 794,
+          windowHeight: 1122,
+          scrollX: 0,
+          scrollY: 0,
           onclone: (clonedDoc: Document) => {
             clonedDoc.querySelectorAll(".lavie-a4-page").forEach((el) => {
               const node = el as HTMLElement;
@@ -501,9 +507,11 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
               }
               .lavie-a4-page {
                 width: 210mm !important;
-                height: 294mm !important;
+                height: 297mm !important;
                 box-shadow: none !important;
                 margin: 0 !important;
+                overflow: hidden !important;
+                zoom: 1 !important;
               }
               .lavie-page-break {
                 page-break-after: always !important;
