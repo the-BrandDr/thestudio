@@ -121,46 +121,55 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
   const totalPages = invoicePages.length;
 
   const handleDownloadPdf = async () => {
-    const target = pagesRef.current;
-    if (!target) {
+    const container = pagesRef.current;
+    if (!container) {
       window.print();
       return;
     }
 
     try {
       setIsDownloadingPdf(true);
-      const html2pdfModule = await import("html2pdf.js");
-      const html2pdf = (html2pdfModule as any).default || html2pdfModule;
-      const safeName = String(docNo || "Lavie-Studios-Document").replace(/[^a-zA-Z0-9_-]+/g, "-");
+      const html2canvasMod = await import("html2canvas");
+      const html2canvas = (html2canvasMod as any).default || html2canvasMod;
+      const jsPdfMod = await import("jspdf");
+      const JsPDF = (jsPdfMod as any).jsPDF || (jsPdfMod as any).default;
 
-      await html2pdf()
-        .set({
-          margin: 0,
-          filename: `${safeName}.pdf`,
-          image: { type: "jpeg", quality: 0.98 },
-          html2canvas: {
-            scale: 2,
-            useCORS: true,
-            logging: false,
-            backgroundColor: "#ffffff",
-            onclone: (clonedDoc: Document) => {
-              const container = clonedDoc.getElementById("lavie-a4-pages");
-              if (container) {
-                container.style.gap = "0px";
-                container.style.padding = "0px";
-              }
-              clonedDoc.querySelectorAll(".lavie-a4-page").forEach((el) => {
-                const node = el as HTMLElement;
-                node.style.boxShadow = "none";
-                node.style.margin = "0";
-              });
-            },
+      const pageNodes = Array.from(
+        container.querySelectorAll(".lavie-a4-page")
+      ) as HTMLElement[];
+
+      if (!pageNodes.length) {
+        window.print();
+        return;
+      }
+
+      const pdf = new JsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+
+      for (let i = 0; i < pageNodes.length; i++) {
+        const canvas = await html2canvas(pageNodes[i], {
+          scale: 2,
+          useCORS: true,
+          logging: false,
+          backgroundColor: "#ffffff",
+          width: 794,
+          height: 1122,
+          windowWidth: 794,
+          onclone: (clonedDoc: Document) => {
+            clonedDoc.querySelectorAll(".lavie-a4-page").forEach((el) => {
+              const node = el as HTMLElement;
+              node.style.boxShadow = "none";
+              node.style.margin = "0";
+            });
           },
-          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-          pagebreak: { mode: ["css"], after: ".lavie-page-break" },
-        })
-        .from(target)
-        .save();
+        });
+
+        const imgData = canvas.toDataURL("image/jpeg", 0.98);
+        if (i > 0) pdf.addPage("a4", "portrait");
+        pdf.addImage(imgData, "JPEG", 0, 0, 210, 297);
+      }
+
+      const safeName = String(docNo || "Lavie-Studios-Document").replace(/[^a-zA-Z0-9_-]+/g, "-");
+      pdf.save(`${safeName}.pdf`);
     } catch (err) {
       console.error("Auto-PDF download failed, falling back to print:", err);
       window.print();
@@ -579,7 +588,7 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
                 }`}
                 style={{
                   width: "794px",
-                  height: "1112px",
+                  height: "1122px",
                   backgroundColor: "#ffffff",
                   color: "#18181b",
                   boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.45)",
@@ -655,29 +664,35 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
 
                           {/* Right Column: Reference Numbers & Highlighted Amount Box */}
                           <div className="text-right space-y-2">
-                            <div
-                              className="inline-grid grid-cols-[auto_auto] gap-x-4 gap-y-1 text-[11.5px] text-left px-3.5 py-2"
+                            <table
+                              className="ml-auto text-[11.5px] text-left border-collapse"
                               style={{ backgroundColor: "#fafafa", border: "1px solid #e4e4e7" }}
                             >
-                              <span className="font-medium" style={{ color: "#71717a" }}>
-                                {type === "invoice"
-                                  ? "Invoice No:"
-                                  : type === "receipt"
-                                  ? "Receipt No:"
-                                  : type === "quote"
-                                  ? "Quote No:"
-                                  : "Payslip Ref:"}
-                              </span>
-                              <span className="font-bold font-mono" style={{ color: "#18181b" }}>
-                                {docNo}
-                              </span>
-                              <span className="font-medium" style={{ color: "#71717a" }}>
-                                {type === "payslip" ? "Pay Period:" : "Issue Date:"}
-                              </span>
-                              <span className="font-semibold font-mono" style={{ color: "#27272a" }}>
-                                {type === "payslip" ? data.pay_period : docDate}
-                              </span>
-                            </div>
+                              <tbody>
+                                <tr>
+                                  <td className="pl-3.5 pr-4 pt-2 pb-0.5 font-medium whitespace-nowrap" style={{ color: "#71717a" }}>
+                                    {type === "invoice"
+                                      ? "Invoice No:"
+                                      : type === "receipt"
+                                      ? "Receipt No:"
+                                      : type === "quote"
+                                      ? "Quote No:"
+                                      : "Payslip Ref:"}
+                                  </td>
+                                  <td className="pr-3.5 pt-2 pb-0.5 font-bold font-mono whitespace-nowrap" style={{ color: "#18181b" }}>
+                                    {docNo}
+                                  </td>
+                                </tr>
+                                <tr>
+                                  <td className="pl-3.5 pr-4 pt-0.5 pb-2 font-medium whitespace-nowrap" style={{ color: "#71717a" }}>
+                                    {type === "payslip" ? "Pay Period:" : "Issue Date:"}
+                                  </td>
+                                  <td className="pr-3.5 pt-0.5 pb-2 font-semibold font-mono whitespace-nowrap" style={{ color: "#27272a" }}>
+                                    {type === "payslip" ? data.pay_period : docDate}
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
 
                             <div>
                               <div
