@@ -405,7 +405,7 @@ export default function EnterpriseFinanceSuite() {
     status: "in_progress",
   });
 
-  const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null);
+  const [editingInvoiceId, setEditingInvoiceId] = React.useState<string | null>(null);
   const [invForm, setInvForm] = React.useState({
     project_id: "",
     client_name: "",
