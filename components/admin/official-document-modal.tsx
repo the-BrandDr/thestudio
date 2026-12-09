@@ -96,8 +96,8 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
       invoicePages.push({ items: lineItems, showSummary: true });
     } else {
       // Page 1 holds 9 items comfortably with clean bottom margin above footer
-      invoicePages.push({ items: lineItems.slice(0, 9), showSummary: false });
-      let cursor = 9;
+      invoicePages.push({ items: lineItems.slice(0, 8), showSummary: false });
+      let cursor = 8;
       while (cursor < lineItems.length) {
         const remaining = lineItems.length - cursor;
         if (remaining <= 7) {
@@ -239,36 +239,11 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
     </div>
   );
 
-  const renderContinuationHeader = (pageNum: number) => (
-    <div
-      className="w-full px-10 pt-10 pb-4 flex items-center justify-between"
-      style={{ borderBottom: "1px solid #e4e4e7" }}
-    >
-      <div className="flex items-center gap-2.5">
-        <span
-          className="inline-block px-2 py-0.5 text-[9.5px] font-bold tracking-[0.18em] uppercase"
-          style={{ backgroundColor: "#18181b", color: "#c7cc2e" }}
-        >
-          LAVIE STUDIOS LTD
-        </span>
-        <span className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: "#52525b" }}>
-          {data.client_company || data.client_name}
-        </span>
-      </div>
-      <div className="text-[10.5px] font-mono" style={{ color: "#52525b" }}>
-        <strong style={{ color: "#18181b" }}>{docNo}</strong> • Page {pageNum} of {totalPages}
-      </div>
-    </div>
-  );
+  const renderContinuationHeader = () => <div className="w-full pt-12" />;
 
   const renderFooter = (pageNum: number) => (
     <div className="w-full shrink-0 pt-4">
-      {totalPages > 1 && (
-        <div className="px-10 pb-1.5 flex justify-between text-[9.5px] font-mono" style={{ color: "#71717a" }}>
-          <span>{docBadgeTitle} • {docNo}</span>
-          <span>Page {pageNum} of {totalPages}</span>
-        </div>
-      )}
+      
       <svg
         viewBox="0 0 595.28 94.63"
         className="w-full h-auto block"
@@ -335,30 +310,30 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
           return (
             <tr key={idx} style={{ borderBottom: "1px solid #e4e4e7" }}>
               <td
-                className="py-3 px-3 font-extrabold uppercase align-top"
+                className="py-2.5 px-3 font-extrabold uppercase align-top"
                 style={{ color: "#84871d", borderRight: "1px solid #e4e4e7" }}
               >
                 {item.service || data.project_title?.split(" ")[0] || "SERVICE"}
               </td>
               <td
-                className="py-3 px-3 align-top leading-relaxed"
+                className="py-2.5 px-3 align-top leading-relaxed"
                 style={{ color: "#3f3f46", borderRight: "1px solid #e4e4e7" }}
               >
                 {item.description}
               </td>
               <td
-                className="py-3 px-2 text-right font-mono align-top"
+                className="py-2.5 px-2 text-right font-mono align-top"
                 style={{ color: "#3f3f46", borderRight: "1px solid #e4e4e7" }}
               >
                 ₦{Number(item.unitPrice || 0).toLocaleString()}
               </td>
               <td
-                className="py-3 px-2 text-center font-mono align-top"
+                className="py-2.5 px-2 text-center font-mono align-top"
                 style={{ color: "#3f3f46", borderRight: "1px solid #e4e4e7" }}
               >
                 x{item.qty}
               </td>
-              <td className="py-3 px-3 text-right font-mono font-bold align-top" style={{ color: "#18181b" }}>
+              <td className="py-2.5 px-3 text-right font-mono font-bold align-top" style={{ color: "#18181b" }}>
                 ₦{rowTotal.toLocaleString()}
               </td>
             </tr>
@@ -517,7 +492,7 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
               }
               .lavie-a4-page {
                 width: 210mm !important;
-                height: 296.5mm !important;
+                height: 294mm !important;
                 box-shadow: none !important;
                 margin: 0 !important;
               }
@@ -604,14 +579,14 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
                 }`}
                 style={{
                   width: "794px",
-                  height: "1120px",
+                  height: "1112px",
                   backgroundColor: "#ffffff",
                   color: "#18181b",
                   boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.45)",
                 }}
               >
                 <div>
-                  {isFirstPage ? renderHeaderBanner() : renderContinuationHeader(pageNum)}
+                  {isFirstPage ? renderHeaderBanner() : renderContinuationHeader()}
 
                   <div className={`px-10 ${isFirstPage ? "pt-6" : "pt-7"} pb-4 space-y-5`}>
                     {/* PAGE 1 METADATA + SUBJECT STRIP */}
