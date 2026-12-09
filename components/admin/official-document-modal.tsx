@@ -506,6 +506,7 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
                 print-color-adjust: exact !important;
               }
               #lavie-a4-pages {
+                display: block !important;
                 position: absolute !important;
                 left: 0 !important;
                 top: 0 !important;
@@ -515,16 +516,25 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
                 margin: 0 !important;
               }
               .lavie-a4-page {
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
                 width: 210mm !important;
-                height: 297mm !important;
+                height: 296mm !important;
                 box-shadow: none !important;
                 margin: 0 !important;
+                padding: 0 !important;
                 overflow: hidden !important;
-                zoom: 1 !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
               }
               .lavie-page-break {
                 page-break-after: always !important;
                 break-after: page !important;
+              }
+              .lavie-a4-page:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
               }
             }
           `,
