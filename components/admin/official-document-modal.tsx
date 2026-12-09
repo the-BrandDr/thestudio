@@ -96,11 +96,11 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
       invoicePages.push({ items: lineItems, showSummary: true });
     } else {
       // Page 1 holds 9 items comfortably with clean bottom margin above footer
-      invoicePages.push({ items: lineItems.slice(0, 7), showSummary: false });
-      let cursor = 7;
+      invoicePages.push({ items: lineItems.slice(0, 9), showSummary: false });
+      let cursor = 9;
       while (cursor < lineItems.length) {
         const remaining = lineItems.length - cursor;
-        if (remaining <= 6) {
+        if (remaining <= 8) {
           // Fits items + summary + payment boxes on the final page
           invoicePages.push({ items: lineItems.slice(cursor), showSummary: true });
           cursor = lineItems.length;
