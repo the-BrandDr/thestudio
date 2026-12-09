@@ -126,6 +126,29 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
             margin: 0mm;
           }
           @media print {
+            [data-official-doc-sheet] {
+              margin: 0 !important;
+              width: 100% !important;
+              max-width: 100% !important;
+              border-radius: 0 !important;
+              box-shadow: none !important;
+            }
+            [data-official-doc-sheet] > *:first-child {
+              margin-top: 0 !important;
+            }
+            body * {
+              visibility: hidden;
+            }
+            [data-official-doc-sheet],
+            [data-official-doc-sheet] * {
+              visibility: visible;
+            }
+            [data-official-doc-sheet] {
+              position: absolute !important;
+              left: 0 !important;
+              top: 0 !important;
+            }
+
             html, body {
               width: 210mm !important;
               height: auto !important;
