@@ -166,6 +166,15 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
               node.style.boxShadow = "none";
               node.style.margin = "0";
             });
+            clonedDoc.querySelectorAll('[data-pdf-badge="true"]').forEach((el) => {
+              const node = el as HTMLElement;
+              const style = clonedDoc.defaultView?.getComputedStyle(node);
+              const pt = parseFloat(style?.paddingTop || "8");
+              const pb = parseFloat(style?.paddingBottom || "8");
+              node.style.lineHeight = "1";
+              node.style.paddingTop = `${Math.max(1, pt - 3)}px`;
+              node.style.paddingBottom = `${pb + 4}px`;
+            });
           },
         });
 
@@ -404,7 +413,7 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
             </div>
           )}
           <div
-            className="flex justify-between items-center px-3 py-2 font-bold text-[13.5px]"
+            data-pdf-badge="true" className="flex justify-between items-center px-3 py-2 font-bold text-[13.5px]"
             style={{ backgroundColor: "#18181b", color: "#ffffff" }}
           >
             <span>TOTAL DUE:</span>
@@ -615,7 +624,7 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
                         >
                           <div className="space-y-1.5">
                             <span
-                              className="inline-block px-2.5 py-1 text-[10px] font-bold tracking-[0.2em] uppercase"
+                              data-pdf-badge="true" className="inline-block px-2.5 py-1 text-[10px] font-bold tracking-[0.2em] uppercase"
                               style={{ backgroundColor: "#18181b", color: "#c7cc2e" }}
                             >
                               {docBadgeTitle}
@@ -704,7 +713,7 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
 
                             <div>
                               <div
-                                className="inline-block px-4 py-2 font-extrabold text-[12.5px] tracking-wider uppercase"
+                                data-pdf-badge="true" className="inline-block px-4 py-2 font-extrabold text-[12.5px] tracking-wider uppercase"
                                 style={{ backgroundColor: "#b8c810", color: "#000000" }}
                               >
                                 {(type === "invoice" || type === "quote") &&
@@ -821,7 +830,7 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
                               </span>
                             </div>
                             <div
-                              className="flex justify-between items-center px-3 py-2 font-bold text-[13px]"
+                              data-pdf-badge="true" className="flex justify-between items-center px-3 py-2 font-bold text-[13px]"
                               style={{ backgroundColor: "#18181b", color: "#ffffff" }}
                             >
                               <span>AMOUNT RECEIVED:</span>
@@ -995,7 +1004,7 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
                         <div className="flex justify-end">
                           <div className="w-72">
                             <div
-                              className="flex justify-between items-center px-4 py-2.5 font-bold text-[14px]"
+                              data-pdf-badge="true" className="flex justify-between items-center px-4 py-2.5 font-bold text-[14px]"
                               style={{ backgroundColor: "#18181b", color: "#ffffff" }}
                             >
                               <span>NET TAKE-HOME PAY:</span>
