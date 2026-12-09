@@ -46,7 +46,7 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
 
       await html2pdf()
         .set({
-          margin: [6, 0, 6, 0],
+          margin: [12, 0, 12, 0],
           filename: `${safeName}.pdf`,
           image: { type: "jpeg", quality: 0.98 },
           html2canvas: { scale: 2, useCORS: true, logging: false },
@@ -123,7 +123,10 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
       <style dangerouslySetInnerHTML={{ __html: `
           @page {
             size: A4 portrait;
-            margin: 0mm;
+            margin: 14mm 0mm 14mm 0mm;
+          }
+          @page :first {
+            margin: 0mm 0mm 14mm 0mm;
           }
           @media print {
             [data-official-doc-sheet] {
