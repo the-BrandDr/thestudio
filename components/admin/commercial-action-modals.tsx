@@ -187,6 +187,13 @@ export function CommercialActionModals({ openModal, onClose, onSuccess }: Commer
     setNotice("");
 
     try {
+      const staffIdentity = {
+        code: (typeof me !== "undefined" && me?.staff_id) || "LS-01",
+        staff_id: (typeof me !== "undefined" && me?.staff_id) || "LS-01",
+        name: (typeof me !== "undefined" && me?.full_name) || "Ifeoluwa Ayegboyin",
+        full_name: (typeof me !== "undefined" && me?.full_name) || "Ifeoluwa Ayegboyin",
+        department: (typeof me !== "undefined" && me?.department) || "Executive & Board Governance",
+      };
       const finalCategory =
         invoiceForm.service_category === "Other (Specify Custom Service)"
           ? invoiceForm.custom_service_category.trim() || "Custom Studio Service"

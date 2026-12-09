@@ -24,6 +24,45 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
+  const docRef = React.useRef<HTMLDivElement>(null);
+  const [isDownloadingPdf, setIsDownloadingPdf] = React.useState(false);
+
+  const handleDownloadPdf = async () => {
+    const target =
+      docRef.current ||
+      (document.querySelector("[data-official-doc-sheet]") as HTMLElement | null) ||
+      (document.querySelector(".bg-white.text-black, .bg-white.text-zinc-900") as HTMLElement | null);
+
+    if (!target) {
+      window.print();
+      return;
+    }
+
+    try {
+      setIsDownloadingPdf(true);
+      const html2pdfModule = await import("html2pdf.js");
+      const html2pdf = (html2pdfModule as any).default || html2pdfModule;
+      const safeName = String(docNo || "Lavie-Studios-Document").replace(/[^a-zA-Z0-9_-]+/g, "-");
+
+      await html2pdf()
+        .set({
+          margin: [6, 0, 6, 0],
+          filename: `${safeName}.pdf`,
+          image: { type: "jpeg", quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, logging: false },
+          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+          pagebreak: { mode: ["avoid-all", "css", "legacy"] },
+        })
+        .from(target)
+        .save();
+    } catch (err) {
+      console.error("PDF download failed, falling back to print:", err);
+      window.print();
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
   if (!data) return null;
 
   const formatDate = (d?: string) => {
@@ -80,7 +119,7 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
       : "REMUNERATION PAYSLIP";
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/90 backdrop-blur-sm print:bg-white">
+    <div className="fixed inset-0 z-50 flex flex-col bg-black/90 backdrop-blur-sm print:static print:h-auto print:overflow-visible print:bg-white" ref={docRef} data-official-doc-sheet="true">
       <style dangerouslySetInnerHTML={{ __html: `
           @page {
             size: A4 portrait;
@@ -89,9 +128,9 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
           @media print {
             html, body {
               width: 210mm !important;
-              height: 296mm !important;
-              max-height: 296mm !important;
-              overflow: hidden !important;
+              height: auto !important;
+              max-height: auto !important;
+              overflow: visible !important;
               margin: 0 !important;
               padding: 0 !important;
               background: #ffffff !important;
@@ -109,14 +148,14 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
               left: 0 !important;
               top: 0 !important;
               width: 210mm !important;
-              height: 296mm !important;
-              max-height: 296mm !important;
+              height: auto !important;
+              max-height: auto !important;
               min-height: 0 !important;
               margin: 0 !important;
               padding: 0 !important;
               box-shadow: none !important;
               border: none !important;
-              overflow: hidden !important;
+              overflow: visible !important;
               page-break-after: avoid !important;
               page-break-inside: avoid !important;
               break-after: avoid !important;
@@ -142,7 +181,7 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={handleDownloadPdf}
             className="px-5 py-2 rounded-full bg-[#c7cb2d] text-black text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:opacity-90 transition shadow-sm"
           >
             <Printer className="w-3.5 h-3.5" /> Print / Save as PDF
@@ -378,7 +417,7 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
                         Payment Milestone Breakdown
                       </p>
                       <div className="flex justify-between text-zinc-700">
-                        <span>70% Upfront Mobilization Deposit:</span>
+                        <span>100% full payment is required to commence production.</span>
                         <strong className="font-mono text-zinc-900">₦{upfront70.toLocaleString()}</strong>
                       </div>
                       <div className="flex justify-between text-zinc-700">
@@ -436,11 +475,11 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
                         </p>
                         {isEventProject ? (
                           <p>
-                            A <strong>70% upfront payment</strong> is required before commencement of the project, and the <strong>30% balance</strong> is due upon approval of concepts before event day execution.
+                            A <strong>100% full payment is required to commence production.</strong> is required before commencement of the project, and the <strong></strong> is due upon approval of concepts before event day execution.
                           </p>
                         ) : (
                           <p>
-                            A <strong>70% upfront payment</strong> is required before commencement of the project, and the <strong>30% balance</strong> is due upon final completion before assets handoff.
+                            A <strong>100% full payment is required to commence production.</strong> is required before commencement of the project, and the <strong></strong> is due upon final completion before assets handoff.
                           </p>
                         )}
                       </div>
