@@ -23,6 +23,7 @@ function stripStaffId(raw?: string | null): string {
 export default function OfficialDocumentModal({ type, data, onClose }: OfficialDocProps) {
   const pagesRef = React.useRef<HTMLDivElement>(null);
   const [isDownloadingPdf, setIsDownloadingPdf] = React.useState(false);
+  const [isPrintingPdf, setIsPrintingPdf] = React.useState(false);
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -120,69 +121,73 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
 
   const totalPages = invoicePages.length;
 
-  const handleDownloadPdf = async () => {
+  const buildPdfInstance = async () => {
     const container = pagesRef.current;
-    if (!container) {
-      window.print();
-      return;
+    if (!container) return null;
+
+    const html2canvasMod = await import("html2canvas");
+    const html2canvas = (html2canvasMod as any).default || html2canvasMod;
+    const jsPdfMod = await import("jspdf");
+    const JsPDF = (jsPdfMod as any).jsPDF || (jsPdfMod as any).default;
+
+    const pageNodes = Array.from(
+      container.querySelectorAll(".lavie-a4-page")
+    ) as HTMLElement[];
+
+    if (!pageNodes.length) return null;
+
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
     }
 
+    const pdf = new JsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+
+    for (let i = 0; i < pageNodes.length; i++) {
+      const canvas = await html2canvas(pageNodes[i], {
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        backgroundColor: "#ffffff",
+        width: 794,
+        height: 1122,
+        windowWidth: 794,
+        windowHeight: 1122,
+        scrollX: 0,
+        scrollY: 0,
+        onclone: (clonedDoc: Document) => {
+          clonedDoc.querySelectorAll(".lavie-a4-page").forEach((el) => {
+            const node = el as HTMLElement;
+            node.style.boxShadow = "none";
+            node.style.margin = "0";
+          });
+          clonedDoc.querySelectorAll('[data-pdf-badge="true"]').forEach((el) => {
+            const node = el as HTMLElement;
+            const style = clonedDoc.defaultView?.getComputedStyle(node);
+            const pt = parseFloat(style?.paddingTop || "8");
+            const pb = parseFloat(style?.paddingBottom || "8");
+            node.style.lineHeight = "1";
+            node.style.paddingTop = `${Math.max(1, pt - 3)}px`;
+            node.style.paddingBottom = `${pb + 4}px`;
+          });
+        },
+      });
+
+      const imgData = canvas.toDataURL("image/jpeg", 0.98);
+      if (i > 0) pdf.addPage("a4", "portrait");
+      pdf.addImage(imgData, "JPEG", 0, 0, 210, 297);
+    }
+
+    return pdf;
+  };
+
+  const handleDownloadPdf = async () => {
     try {
       setIsDownloadingPdf(true);
-      const html2canvasMod = await import("html2canvas");
-      const html2canvas = (html2canvasMod as any).default || html2canvasMod;
-      const jsPdfMod = await import("jspdf");
-      const JsPDF = (jsPdfMod as any).jsPDF || (jsPdfMod as any).default;
-
-      const pageNodes = Array.from(
-        container.querySelectorAll(".lavie-a4-page")
-      ) as HTMLElement[];
-
-      if (!pageNodes.length) {
+      const pdf = await buildPdfInstance();
+      if (!pdf) {
         window.print();
         return;
       }
-
-      if (document.fonts && document.fonts.ready) {
-        await document.fonts.ready;
-      }
-      const pdf = new JsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-
-      for (let i = 0; i < pageNodes.length; i++) {
-        const canvas = await html2canvas(pageNodes[i], {
-          scale: 2,
-          useCORS: true,
-          logging: false,
-          backgroundColor: "#ffffff",
-          width: 794,
-          height: 1122,
-          windowWidth: 794,
-          windowHeight: 1122,
-          scrollX: 0,
-          scrollY: 0,
-          onclone: (clonedDoc: Document) => {
-            clonedDoc.querySelectorAll(".lavie-a4-page").forEach((el) => {
-              const node = el as HTMLElement;
-              node.style.boxShadow = "none";
-              node.style.margin = "0";
-            });
-            clonedDoc.querySelectorAll('[data-pdf-badge="true"]').forEach((el) => {
-              const node = el as HTMLElement;
-              const style = clonedDoc.defaultView?.getComputedStyle(node);
-              const pt = parseFloat(style?.paddingTop || "8");
-              const pb = parseFloat(style?.paddingBottom || "8");
-              node.style.lineHeight = "1";
-              node.style.paddingTop = `${Math.max(1, pt - 3)}px`;
-              node.style.paddingBottom = `${pb + 4}px`;
-            });
-          },
-        });
-
-        const imgData = canvas.toDataURL("image/jpeg", 0.98);
-        if (i > 0) pdf.addPage("a4", "portrait");
-        pdf.addImage(imgData, "JPEG", 0, 0, 210, 297);
-      }
-
       const safeName = String(docNo || "Lavie-Studios-Document").replace(/[^a-zA-Z0-9_-]+/g, "-");
       pdf.save(`${safeName}.pdf`);
     } catch (err) {
@@ -190,6 +195,51 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
       window.print();
     } finally {
       setIsDownloadingPdf(false);
+    }
+  };
+
+  const handlePrintPdf = async () => {
+    try {
+      setIsPrintingPdf(true);
+      const pdf = await buildPdfInstance();
+      if (!pdf) {
+        window.print();
+        return;
+      }
+
+      const blob = pdf.output("blob");
+      const blobUrl = URL.createObjectURL(blob);
+
+      const iframe = document.createElement("iframe");
+      iframe.style.position = "fixed";
+      iframe.style.right = "0";
+      iframe.style.bottom = "0";
+      iframe.style.width = "0";
+      iframe.style.height = "0";
+      iframe.style.border = "0";
+      iframe.src = blobUrl;
+
+      iframe.onload = () => {
+        setTimeout(() => {
+          try {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+          } catch {
+            window.open(blobUrl, "_blank");
+          }
+          setTimeout(() => {
+            if (document.body.contains(iframe)) document.body.removeChild(iframe);
+            URL.revokeObjectURL(blobUrl);
+          }, 60000);
+        }, 250);
+      };
+
+      document.body.appendChild(iframe);
+    } catch (err) {
+      console.error("PDF print failed, falling back to browser print:", err);
+      window.print();
+    } finally {
+      setIsPrintingPdf(false);
     }
   };
 
@@ -574,11 +624,20 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
-            className="px-3.5 py-2 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
-            title="Open System Print Dialog"
+            disabled={isPrintingPdf || isDownloadingPdf}
+            onClick={handlePrintPdf}
+            className="px-3.5 py-2 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition"
+            title="Print Generated PDF"
           >
-            <Printer className="w-3.5 h-3.5" /> Print
+            {isPrintingPdf ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Preparing...
+              </>
+            ) : (
+              <>
+                <Printer className="w-3.5 h-3.5" /> Print
+              </>
+            )}
           </button>
           <button
             type="button"
