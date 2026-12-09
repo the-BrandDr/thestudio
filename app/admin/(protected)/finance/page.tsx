@@ -405,6 +405,7 @@ export default function EnterpriseFinanceSuite() {
     status: "in_progress",
   });
 
+  const [editingInvoiceId, setEditingInvoiceId] = useState<string | null>(null);
   const [invForm, setInvForm] = React.useState({
     project_id: "",
     client_name: "",
@@ -414,6 +415,7 @@ export default function EnterpriseFinanceSuite() {
     project_title: "",
     due_date: "",
     discount_percent: 0,
+    upfront_percent: 70,
     vat_rate: 7.5,
     payment_link: "",
     notes: "",
@@ -668,8 +670,8 @@ export default function EnterpriseFinanceSuite() {
     const invNo = `LS/BRANDS/${mmYY}/${seq}`;
     const payUrl = invForm.payment_link.trim() || `https://paystack.com/pay/laviestudios-${Date.now().toString().slice(-5)}`;
 
-    const { error } = await supabase.from("client_invoices").insert({
-      invoice_no: invNo,
+    const upfrontPct = Math.min(100, Math.max(0, Number((invForm as any).upfront_percent ?? 70)));
+    const commonFields = {
       project_id: invForm.project_id || null,
       client_name: invForm.client_name,
       client_email: invForm.client_email,
@@ -684,20 +686,34 @@ export default function EnterpriseFinanceSuite() {
       vat_rate: Number(invForm.vat_rate),
       vat_amount: computedVat,
       total_amount: computedInvoiceTotal,
-      amount_paid: 0,
+      upfront_percent: upfrontPct,
       payment_link: payUrl,
-      status: "unpaid",
-      bank_name: "United Bank for Africa (UBA)",
-      bank_account_name: "Lavie Studios",
-      bank_account_no: "1028396685",
       notes: invForm.notes,
-      created_by: currentUser ? `${currentUser.first_name} ${currentUser.last_name}`.trim() : "Finance Desk",
-    });
+    };
+
+    let error: any = null;
+    if (editingInvoiceId) {
+      const res = await supabase.from("client_invoices").update(commonFields).eq("id", editingInvoiceId);
+      error = res.error;
+    } else {
+      const res = await supabase.from("client_invoices").insert({
+        ...commonFields,
+        invoice_no: invNo,
+        amount_paid: 0,
+        status: "unpaid",
+        bank_name: "United Bank for Africa (UBA)",
+        bank_account_name: "Lavie Studios",
+        bank_account_no: "1028396685",
+        created_by: currentUser ? `${currentUser.first_name} ${currentUser.last_name}`.trim() : "Finance Desk",
+      });
+      error = res.error;
+    }
 
     setSaving(false);
     if (!error) {
-      showToast(`Invoice ${invNo} created`);
-      setInvForm({ ...invForm, project_id: "", client_name: "", client_email: "", client_company: "", through_person: "", project_title: "", discount_percent: 0, payment_link: "", notes: "" });
+      showToast(editingInvoiceId ? "Invoice updated" : `Invoice ${invNo} created`);
+      setEditingInvoiceId(null);
+      setInvForm({ ...invForm, project_id: "", client_name: "", client_email: "", client_company: "", through_person: "", project_title: "", discount_percent: 0, upfront_percent: 70, payment_link: "", notes: "" } as any);
       setInvItems([{ service: "", description: "", qty: 1, unitPrice: 0 }]);
       loadFinanceData();
     }
@@ -1845,6 +1861,10 @@ export default function EnterpriseFinanceSuite() {
                 <label className="block text-[9px] font-mono uppercase text-[var(--text-dim)] mb-1">VAT (%)</label>
                 <input type="number" step="0.5" value={invForm.vat_rate} onChange={(e) => setInvForm({ ...invForm, vat_rate: Number(e.target.value) })} className="w-full bg-[var(--bg-main)] rounded-xl px-3 py-2 text-xs font-mono" />
               </div>
+              <div>
+                <label className="block text-[9px] font-mono uppercase text-[var(--text-dim)] mb-1">Upfront Terms (%)</label>
+                <input type="number" min="0" max="100" value={(invForm as any).upfront_percent ?? 70} onChange={(e) => setInvForm({ ...invForm, upfront_percent: Math.min(100, Math.max(0, Number(e.target.value || 0))) } as any)} className="w-full bg-[var(--bg-main)] rounded-xl px-3 py-2 text-xs font-mono" />
+              </div>
             </div>
 
             <div className="p-3 rounded-2xl bg-[var(--bg-main)] space-y-1 text-xs font-mono">
@@ -1870,9 +1890,24 @@ export default function EnterpriseFinanceSuite() {
               </div>
             </div>
 
-            <button type="submit" disabled={saving} className="w-full py-2.5 rounded-full bg-[var(--text-primary)] text-[var(--bg-main)] text-xs font-bold cursor-pointer">
-              Generate Invoice
-            </button>
+            <div className="flex gap-2">
+              <button type="submit" disabled={saving} className="flex-1 py-2.5 rounded-full bg-[var(--text-primary)] text-[var(--bg-main)] text-xs font-bold cursor-pointer">
+                {editingInvoiceId ? "Save Invoice Changes" : "Generate Invoice"}
+              </button>
+              {editingInvoiceId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingInvoiceId(null);
+                    setInvForm({ ...invForm, project_id: "", client_name: "", client_email: "", client_company: "", through_person: "", project_title: "", discount_percent: 0, upfront_percent: 70, payment_link: "", notes: "" } as any);
+                    setInvItems([{ service: "", description: "", qty: 1, unitPrice: 0 }]);
+                  }}
+                  className="px-4 py-2.5 rounded-full bg-zinc-800 text-zinc-200 text-xs font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
           </form>
 
           <div className="lg:col-span-7 bg-[var(--bg-card)] p-5 rounded-3xl space-y-3">
@@ -1974,6 +2009,43 @@ export default function EnterpriseFinanceSuite() {
                                     Receive Payment / Receipt
                                   </button>
                                 </>
+                              )}
+                              {inv.status === "unpaid" && Number(inv.amount_paid || 0) <= 0 && !execViewOnly && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingInvoiceId(inv.id);
+                                    setInvForm({
+                                      ...invForm,
+                                      project_id: inv.project_id || "",
+                                      client_name: inv.client_name || "",
+                                      client_email: inv.client_email || "",
+                                      client_company: inv.client_company || "",
+                                      through_person: inv.through_person || inv.client_name || "",
+                                      project_title: inv.project_title || "",
+                                      due_date: inv.due_date ? String(inv.due_date).slice(0, 10) : "",
+                                      discount_percent: Number(inv.discount_percent || 0),
+                                      vat_rate: Number(inv.vat_rate || 0),
+                                      upfront_percent: inv.upfront_percent !== undefined && inv.upfront_percent !== null ? Number(inv.upfront_percent) : 70,
+                                      payment_link: inv.payment_link || "",
+                                      notes: inv.notes || "",
+                                    } as any);
+                                    setInvItems(
+                                      Array.isArray(inv.line_items) && inv.line_items.length > 0
+                                        ? inv.line_items.map((it: any) => ({
+                                            service: it.service || "",
+                                            description: it.description || "",
+                                            qty: Number(it.qty ?? it.quantity ?? 1),
+                                            unitPrice: Number(it.unitPrice ?? it.unit_price ?? 0),
+                                          }))
+                                        : [{ service: "", description: "", qty: 1, unitPrice: 0 }]
+                                    );
+                                    window.scrollTo({ top: 0, behavior: "smooth" });
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[#c7cb2d] text-[10px] font-mono uppercase cursor-pointer"
+                                >
+                                  Edit
+                                </button>
                               )}
                               <button
                                 type="button"

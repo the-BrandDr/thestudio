@@ -10,9 +10,10 @@ interface CommercialModalsProps {
   openModal: "sale" | "invoice" | null;
   onClose: () => void;
   onSuccess?: () => void;
+  editingInvoice?: any | null;
 }
 
-export function CommercialActionModals({ openModal, onClose, onSuccess }: CommercialModalsProps) {
+export function CommercialActionModals({ openModal, onClose, onSuccess, editingInvoice }: CommercialModalsProps) {
   const supabase = createClient();
   const [me, setMe] = React.useState<any>(null);
   const [submitting, setSubmitting] = React.useState(false);
@@ -40,6 +41,7 @@ export function CommercialActionModals({ openModal, onClose, onSuccess }: Commer
     custom_service_category: "",
     due_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     include_vat: false,
+    upfront_percent: 70,
     discount: "0",
     notes: "",
   });
@@ -178,7 +180,65 @@ export function CommercialActionModals({ openModal, onClose, onSuccess }: Commer
   const discountVal = Number(String(invoiceForm.discount || 0).replace(/[^0-9.-]+/g, ""));
   const taxableAmount = Math.max(0, subtotal - discountVal);
   const vatAmount = invoiceForm.include_vat ? Math.round(taxableAmount * 0.075) : 0;
+  React.useEffect(() => {
+    if (openModal === "invoice" && editingInvoice) {
+      setInvoiceForm({
+        client_name: editingInvoice.client_name || "",
+        organization: editingInvoice.client_company || editingInvoice.organization || "",
+        client_email: editingInvoice.client_email || "",
+        client_phone: editingInvoice.client_phone || "",
+        project_title: editingInvoice.project_title || "",
+        service_category:
+          editingInvoice.service_category ||
+          STUDIO_SERVICE_CATEGORIES[0] ||
+          "Corporate Identity & Brand Design",
+        custom_service_category: "",
+        due_date: editingInvoice.due_date
+          ? String(editingInvoice.due_date).slice(0, 10)
+          : new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+        include_vat: Number(editingInvoice.vat_rate || editingInvoice.vat_amount || 0) > 0,
+        upfront_percent:
+          editingInvoice.upfront_percent !== undefined && editingInvoice.upfront_percent !== null
+            ? Number(editingInvoice.upfront_percent)
+            : 70,
+        discount: String(editingInvoice.discount_percent ?? "0"),
+        notes: String(editingInvoice.notes || "").replace(/\n?<!--CREATOR:[^>]*-->/g, "").trim(),
+      });
+      const rawItems = Array.isArray(editingInvoice.line_items) ? editingInvoice.line_items : [];
+      if (rawItems.length > 0) {
+        setLineItems(
+          rawItems.map((it: any) => ({
+            description: it.description || "",
+            quantity: Number(it.qty ?? it.quantity ?? 1),
+            unit_price: Number(it.unitPrice ?? it.unit_price ?? 0),
+          }))
+        );
+      }
+    } else if (openModal === "invoice" && !editingInvoice) {
+      setInvoiceForm({
+        client_name: "",
+        organization: "",
+        client_email: "",
+        client_phone: "",
+        project_title: "",
+        service_category: STUDIO_SERVICE_CATEGORIES[0] || "Corporate Identity & Brand Design",
+        custom_service_category: "",
+        due_date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+        include_vat: false,
+        upfront_percent: 70,
+        discount: "0",
+        notes: "",
+      });
+      setLineItems([{ description: "", quantity: 1, unit_price: 0 }]);
+    }
+  }, [openModal, editingInvoice]);
+
   const grandTotal = taxableAmount + vatAmount;
+  const computedDiscountPct = Math.min(100, Math.max(0, Number(invoiceForm.discount || 0)));
+  const computedDiscountAmt = Math.round((subtotal * computedDiscountPct) / 100);
+  const computedTaxable = Math.max(0, subtotal - computedDiscountAmt);
+  const computedVatAmt = invoiceForm.include_vat ? Math.round(computedTaxable * 0.075) : 0;
+  const computedGrandTotal = computedTaxable + computedVatAmt;
 
   const handleCreateInvoiceSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -199,60 +259,95 @@ export function CommercialActionModals({ openModal, onClose, onSuccess }: Commer
           ? invoiceForm.custom_service_category.trim() || "Custom Studio Service"
           : invoiceForm.service_category;
 
-      const now = new Date();
-      const mmYY = `${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getFullYear()).slice(-2)}`;
-      const seq = String(Math.floor(10 + Math.random() * 89));
-      const invoiceNo = `LS/INV/${mmYY}/${seq}`;
+      const canonicalItems = lineItems.map((it) => ({
+        service: finalCategory.split(" ")[0]?.toUpperCase() || "SERVICE",
+        description: it.description,
+        qty: Number(it.quantity || 1),
+        unitPrice: Number(it.unit_price || 0),
+      }));
 
-      const payload: Record<string, any> = {
-        invoice_no: invoiceNo,
-        invoice_code: invoiceNo,
+      const upfrontPct = Math.min(100, Math.max(0, Number(invoiceForm.upfront_percent ?? 70)));
+      const creatorTag = `\n<!--CREATOR:${staffIdentity.code}|${staffIdentity.name}-->`;
+      const cleanNotes = invoiceForm.notes.trim();
+
+      const canonicalFields = {
         client_name: invoiceForm.client_name.trim() || invoiceForm.organization.trim(),
-        organization: invoiceForm.organization.trim() || invoiceForm.client_name.trim(),
+        client_company: invoiceForm.organization.trim() || invoiceForm.client_name.trim(),
+        through_person: invoiceForm.client_name.trim() || invoiceForm.organization.trim(),
         client_email: invoiceForm.client_email.trim(),
-        client_phone: invoiceForm.client_phone.trim(),
-        project_title: invoiceForm.project_title.trim() || lineItems[0]?.description || "Studio Service",
-        service_category: finalCategory,
-        category: finalCategory,
-        items: lineItems,
-        line_items: lineItems,
+        project_title: invoiceForm.project_title.trim() || canonicalItems[0]?.description || "Studio Service",
+        due_date: invoiceForm.due_date || null,
+        line_items: canonicalItems,
         subtotal,
-        discount: discountVal,
-        vat_amount: vatAmount,
-        include_vat: invoiceForm.include_vat,
-        total_amount: grandTotal,
-        amount: grandTotal,
-        amount_paid: 0,
-        status: "unpaid",
-        due_date: invoiceForm.due_date,
-        notes: invoiceForm.notes.trim() + "\n<!--CREATOR:" + staffIdentity.code + "|" + staffIdentity.name + "-->",
-        issued_by_name: me?.full_name || "Support Staff",
-        issued_by_code: me?.staff_id || "LS-STAFF",
+        discount_percent: computedDiscountPct,
+        discount_amount: computedDiscountAmt,
+        vat_rate: invoiceForm.include_vat ? 7.5 : 0,
+        vat_amount: computedVatAmt,
+        total_amount: computedGrandTotal,
+        upfront_percent: upfrontPct,
+        notes: cleanNotes ? cleanNotes + creatorTag : creatorTag.trim(),
       };
 
-      for (const tbl of ["invoices", "client_invoices", "finance_invoices"]) {
-        await insertWithColumnFallback(tbl, payload);
+      if (editingInvoice?.id) {
+        const { error: updErr } = await supabase
+          .from("client_invoices")
+          .update(canonicalFields)
+          .eq("id", editingInvoice.id);
+
+        if (updErr) throw updErr;
+
+        await logStaffActivity({
+          staff_name: staffIdentity.name,
+          staff_code: staffIdentity.code,
+          department: staffIdentity.department,
+          action_type: "UPDATED_INVOICE",
+          module: "Billing & Invoices",
+          description: `Updated unpaid invoice ${editingInvoice.invoice_no} — Total: ₦${computedGrandTotal.toLocaleString()} (${upfrontPct}% upfront)`,
+          reference_code: editingInvoice.invoice_no,
+        });
+
+        setNotice(`Invoice ${editingInvoice.invoice_no} updated!`);
+      } else {
+        const now = new Date();
+        const mmYY = `${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getFullYear()).slice(-2)}`;
+        const seq = String(Math.floor(10 + Math.random() * 89));
+        const invoiceNo = `LS/INV/${mmYY}/${seq}`;
+
+        const { error: insErr } = await supabase.from("client_invoices").insert({
+          ...canonicalFields,
+          invoice_no: invoiceNo,
+          amount_paid: 0,
+          status: "unpaid",
+          payment_link: `https://paystack.com/pay/laviestudios-${Date.now().toString().slice(-5)}`,
+          bank_name: "United Bank for Africa (UBA)",
+          bank_account_name: "Lavie Studios",
+          bank_account_no: "1028396685",
+          created_by: staffIdentity.name,
+        });
+
+        if (insErr) throw insErr;
+
+        await logStaffActivity({
+          staff_name: staffIdentity.name,
+          staff_code: staffIdentity.code,
+          department: staffIdentity.department,
+          action_type: "GENERATED_INVOICE",
+          module: "Billing & Invoices",
+          description: `Generated official invoice ${invoiceNo} for ${canonicalFields.client_company} — Total: ₦${computedGrandTotal.toLocaleString()} (${upfrontPct}% upfront)`,
+          reference_code: invoiceNo,
+        });
+
+        setNotice(`Official Invoice ${invoiceNo} generated and synced to Finance Desk!`);
       }
 
-      await logStaffActivity({
-        staff_name: me?.full_name || "Support Staff",
-        staff_code: me?.staff_id || "LS-STAFF",
-        department: me?.department || "Client Relations & Support",
-        action_type: "GENERATED_INVOICE",
-        module: "Billing & Invoices",
-        description: `Generated official invoice ${invoiceNo} for ${payload.organization} — Total: ₦${grandTotal.toLocaleString()}`,
-        reference_code: invoiceNo,
-      });
-
-      setNotice(`Official Invoice ${invoiceNo} generated and synced to Finance Desk!`);
       setTimeout(() => {
         setSubmitting(false);
         setNotice("");
         onSuccess?.();
         onClose();
-      }, 900);
+      }, 800);
     } catch (err: any) {
-      setNotice(err?.message || "Failed to generate invoice.");
+      setNotice(err?.message || "Failed to save invoice.");
       setSubmitting(false);
     }
   };
@@ -267,7 +362,7 @@ export function CommercialActionModals({ openModal, onClose, onSuccess }: Commer
             </div>
             <div>
               <h3 className="font-display text-lg font-bold">
-                {openModal === "sale" ? "Record Project" : "Generate Official Invoice"}
+                {openModal === "sale" ? "Record Project" : editingInvoice ? "Edit Unpaid Invoice" : "Generate Official Invoice"}
               </h3>
               <p className="text-[11px] text-[var(--text-muted)]">
                 Synced directly with Studio Finance & Executive Ledger
@@ -617,21 +712,53 @@ export function CommercialActionModals({ openModal, onClose, onSuccess }: Commer
             </div>
 
             <div className="p-3.5 rounded-2xl bg-[var(--bg-main)] border border-[var(--border-subtle)]/50 flex flex-wrap items-center justify-between gap-3">
-              <label className="inline-flex items-center gap-2 text-xs font-mono cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={invoiceForm.include_vat}
-                  onChange={(e) =>
-                    setInvoiceForm((p) => ({ ...p, include_vat: e.target.checked }))
-                  }
-                  className="accent-[#c7cb2d]"
-                />
-                <span>Include 7.5% VAT</span>
-              </label>
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-2 text-xs font-mono cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={invoiceForm.include_vat}
+                    onChange={(e) =>
+                      setInvoiceForm((p) => ({ ...p, include_vat: e.target.checked }))
+                    }
+                    className="accent-[#c7cb2d]"
+                  />
+                  <span>Include 7.5% VAT</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-xs font-mono">
+                  <span className="text-[var(--text-muted)]">Discount (%):</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.5"
+                    value={invoiceForm.discount}
+                    onChange={(e) =>
+                      setInvoiceForm((p) => ({ ...p, discount: e.target.value }))
+                    }
+                    className="w-16 bg-[var(--bg-card)] border border-[var(--border-subtle)]/60 rounded-lg px-2 py-1 text-xs font-mono text-center text-[var(--text-primary)] focus:outline-none"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-xs font-mono">
+                  <span className="text-[var(--text-muted)]">Upfront Terms (%):</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={invoiceForm.upfront_percent}
+                    onChange={(e) =>
+                      setInvoiceForm((p) => ({
+                        ...p,
+                        upfront_percent: Math.min(100, Math.max(0, Number(e.target.value || 0))),
+                      }))
+                    }
+                    className="w-16 bg-[var(--bg-card)] border border-[var(--border-subtle)]/60 rounded-lg px-2 py-1 text-xs font-mono text-center text-[var(--text-primary)] focus:outline-none"
+                  />
+                </label>
+              </div>
               <div className="text-right font-mono text-xs">
                 <span className="text-[var(--text-muted)] mr-2">Invoice Total:</span>
                 <span className="text-sm font-bold text-[#c7cb2d]">
-                  ₦{grandTotal.toLocaleString()}
+                  ₦{computedGrandTotal.toLocaleString()}
                 </span>
               </div>
             </div>
@@ -648,7 +775,7 @@ export function CommercialActionModals({ openModal, onClose, onSuccess }: Commer
               disabled={submitting}
               className="w-full py-3 rounded-full bg-[#c7cb2d] text-black hover:brightness-110 font-bold text-xs uppercase tracking-wider transition cursor-pointer disabled:opacity-50"
             >
-              {submitting ? "Generating Invoice..." : "Generate Official Invoice"}
+              {submitting ? "Saving Invoice..." : editingInvoice ? "Save Invoice Changes" : "Generate Official Invoice"}
             </button>
           </form>
         )}

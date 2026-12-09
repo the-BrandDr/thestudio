@@ -36,6 +36,7 @@ export default function AdminInquiriesPage() {
     setInqPageMap((prev) => ({ ...prev, [key]: page }));
 
   const supabase = createClient();
+  const [editingInvoice, setEditingInvoice] = React.useState<any>(null);
   const [commercialModal, setCommercialModal] = React.useState<"sale" | "invoice" | null>(null);
   const [toastMsg, setToastMsg] = React.useState("");
 
@@ -1035,6 +1036,18 @@ export default function AdminInquiriesPage() {
                             </button>
                           </>
                         )}
+                        {inv.status === "unpaid" && Number(inv.amount_paid || 0) <= 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingInvoice(inv);
+                              setCommercialModal("invoice");
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[#c7cb2d] text-[10px] font-mono uppercase cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() =>
@@ -1713,7 +1726,11 @@ export default function AdminInquiriesPage() {
 
       <CommercialActionModals
         openModal={commercialModal}
-        onClose={() => setCommercialModal(null)}
+        editingInvoice={editingInvoice}
+        onClose={() => {
+          setCommercialModal(null);
+          setEditingInvoice(null);
+        }}
         onSuccess={() => {
           loadData();
         }}

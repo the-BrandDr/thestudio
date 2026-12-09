@@ -78,6 +78,15 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
   const paidOnInvoice = Number(data.amount_paid || 0);
   const balanceOnInvoice = Math.max(0, totalAmount - paidOnInvoice);
 
+  const rawUpfront = data.upfront_percent;
+  const upfrontPercent =
+    rawUpfront !== undefined && rawUpfront !== null && rawUpfront !== ""
+      ? Math.min(100, Math.max(0, Number(rawUpfront)))
+      : 70;
+  const balancePercent = Math.max(0, 100 - upfrontPercent);
+  const upfrontAmount = Math.round((totalAmount * upfrontPercent) / 100);
+  const balanceMilestoneAmount = Math.max(0, totalAmount - upfrontAmount);
+
   const docBadgeTitle =
     type === "invoice"
       ? "COMMERCIAL INVOICE"
@@ -428,12 +437,29 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
           <p className="font-bold uppercase tracking-wider text-[10px]" style={{ color: "#18181b" }}>
             Payment Settlement Terms
           </p>
-          <div className="flex justify-between gap-2" style={{ color: "#3f3f46" }}>
-            <span>100% Full Payment Due Upon Invoice Receipt:</span>
-            <strong className="font-mono whitespace-nowrap" style={{ color: "#18181b" }}>
-              ₦{totalAmount.toLocaleString()}
-            </strong>
-          </div>
+          {upfrontPercent >= 100 ? (
+            <div className="flex justify-between gap-2" style={{ color: "#3f3f46" }}>
+              <span>100% Full Payment Due Upon Invoice Receipt:</span>
+              <strong className="font-mono whitespace-nowrap" style={{ color: "#18181b" }}>
+                ₦{totalAmount.toLocaleString()}
+              </strong>
+            </div>
+          ) : (
+            <>
+              <div className="flex justify-between gap-2" style={{ color: "#3f3f46" }}>
+                <span>{upfrontPercent}% Upfront Mobilization:</span>
+                <strong className="font-mono whitespace-nowrap" style={{ color: "#18181b" }}>
+                  ₦{upfrontAmount.toLocaleString()}
+                </strong>
+              </div>
+              <div className="flex justify-between gap-2" style={{ color: "#3f3f46" }}>
+                <span>{balancePercent}% Completion Settlement:</span>
+                <strong className="font-mono whitespace-nowrap" style={{ color: "#18181b" }}>
+                  ₦{balanceMilestoneAmount.toLocaleString()}
+                </strong>
+              </div>
+            </>
+          )}
           {paidOnInvoice > 0 && (
             <div
               className="flex justify-between pt-1.5 font-semibold"
@@ -505,10 +531,21 @@ export default function OfficialDocumentModal({ type, data, onClose }: OfficialD
             <p className="text-[10px] font-mono uppercase tracking-wider font-bold mb-1" style={{ color: "#18181b" }}>
               Engagement & Payment Terms
             </p>
-            <p>
-              <strong>100% full payment</strong> is required prior to project commencement and production
-              scheduling. All deliverables and execution timelines are confirmed upon receipt of payment.
-            </p>
+            {upfrontPercent >= 100 ? (
+              <p>
+                <strong>100% full payment</strong> is required prior to project commencement and production
+                scheduling. All deliverables and execution timelines are confirmed upon receipt of payment.
+              </p>
+            ) : (
+              <p>
+                A <strong>{upfrontPercent}% upfront payment (₦{upfrontAmount.toLocaleString()})</strong> is
+                required before commencement of the project, and the remaining{" "}
+                <strong>{balancePercent}% balance (₦{balanceMilestoneAmount.toLocaleString()})</strong> is due{" "}
+                {isEventProject
+                  ? "upon approval of concepts before event day execution."
+                  : "upon final completion before assets handoff."}
+              </p>
+            )}
           </div>
           <p
             className="text-[10px] pt-2 mt-2"
