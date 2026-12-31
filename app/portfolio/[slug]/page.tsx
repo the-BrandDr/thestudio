@@ -2,6 +2,7 @@
 
 import type { Metadata } from "next";
 import * as React from "react";
+import { isVideoMediaUrl } from "@/utils/media-helpers";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
@@ -245,11 +246,22 @@ export default function PortfolioCaseStudyDetailPage() {
                   onClick={() => setLightboxIndex(0)}
                   className="relative group h-[340px] sm:h-[520px] lg:h-[620px] w-full rounded-3xl overflow-hidden bg-[var(--bg-card)] border border-[var(--border-subtle)]/60 cursor-pointer"
                 >
-                  <img
-                    src={coverImage}
-                    alt={project.title}
-                    className="w-full h-full object-cover group-hover:scale-[1.02] transition duration-700"
-                  />
+                  {isVideoMediaUrl(coverImage) ? (
+                    <video
+                      src={coverImage}
+                      muted
+                      loop
+                      autoPlay
+                      playsInline
+                      className="w-full h-full object-cover group-hover:scale-[1.02] transition duration-700"
+                    />
+                  ) : (
+                    <img
+                      src={coverImage}
+                      alt={project.title}
+                      className="w-full h-full object-cover group-hover:scale-[1.02] transition duration-700"
+                    />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition flex items-end justify-between p-6">
                     <span className="px-3.5 py-1.5 rounded-full bg-black/80 text-white text-xs font-mono flex items-center gap-2">
                       <ImageIcon className="w-3.5 h-3.5 text-[#c7cb2d]" /> View full size (1 of {allPhotos.length})
@@ -369,11 +381,22 @@ export default function PortfolioCaseStudyDetailPage() {
                         idx % 5 === 0 && allPhotos.length >= 4 ? "sm:col-span-2 h-80 sm:h-96" : "h-72 sm:h-80"
                       }`}
                     >
-                      <img
-                        src={imgUrl}
-                        alt={`${project.title} photo ${idx + 1}`}
-                        className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                      />
+                      {isVideoMediaUrl(imgUrl) ? (
+                        <video
+                          src={imgUrl}
+                          muted
+                          loop
+                          autoPlay
+                          playsInline
+                          className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                        />
+                      ) : (
+                        <img
+                          src={imgUrl}
+                          alt={`${project.title} photo ${idx + 1}`}
+                          className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                        />
+                      )}
                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-end justify-between p-4">
                         <span className="px-2.5 py-1 rounded-lg bg-black/80 text-white text-[10px] font-mono">
                           Photo {String(idx + 1).padStart(2, "0")} of {String(allPhotos.length).padStart(2, "0")}
@@ -417,11 +440,22 @@ export default function PortfolioCaseStudyDetailPage() {
                         <div>
                           <div className="relative h-48 bg-[var(--bg-main)] overflow-hidden">
                             {relCover ? (
-                              <img
-                                src={relCover}
-                                alt={rel.title}
-                                className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                              />
+                              {isVideoMediaUrl(relCover) ? (
+                                <video
+                                  src={relCover}
+                                  muted
+                                  loop
+                                  autoPlay
+                                  playsInline
+                                  className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                                />
+                              ) : (
+                                <img
+                                  src={relCover}
+                                  alt={rel.title}
+                                  className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                                />
+                              )}
                             ) : null}
                             <span className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-md bg-black/75 text-white text-[10px] font-mono">
                               {relCount} {relCount === 1 ? "photo" : "photos"}
@@ -492,11 +526,21 @@ export default function PortfolioCaseStudyDetailPage() {
             className="max-w-5xl max-h-[85vh] flex flex-col items-center gap-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <img
-              src={allPhotos[lightboxIndex]}
-              alt={`${project?.title || "Project"} full view ${lightboxIndex + 1}`}
-              className="max-h-[78vh] w-auto object-contain rounded-2xl border border-white/10"
-            />
+            {isVideoMediaUrl(allPhotos[lightboxIndex]) ? (
+              <video
+                src={allPhotos[lightboxIndex]}
+                controls
+                autoPlay
+                playsInline
+                className="max-h-[78vh] w-auto max-w-full rounded-2xl border border-white/10 bg-black"
+              />
+            ) : (
+              <img
+                src={allPhotos[lightboxIndex]}
+                alt={`${project?.title || "Project"} full view ${lightboxIndex + 1}`}
+                className="max-h-[78vh] w-auto object-contain rounded-2xl border border-white/10"
+              />
+            )}
             <div className="text-xs font-mono text-white/80">
               {project?.title} — Photo {lightboxIndex + 1} of {allPhotos.length}
             </div>

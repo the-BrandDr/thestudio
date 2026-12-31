@@ -7,6 +7,7 @@ import Header from "@/components/navigation/header";
 import Footer from "@/components/navigation/footer";
 import Link from "next/link";
 import Image from "next/image";
+import { isVideoMediaUrl } from "@/utils/media-helpers";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { createClient } from "@/utils/supabase/client";
 
@@ -415,13 +416,24 @@ export default function PortfolioPage() {
                     >
                       {/* CLEAN, UNOBSTRUCTED IMAGE FRAME */}
                       <div className="relative w-full aspect-[16/10] overflow-hidden bg-black/20">
-                        <Image
-                          src={project.cover_image}
-                          alt={project.title}
-                          fill
-                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                          className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                        />
+                        {isVideoMediaUrl(project.cover_image) ? (
+                          <video
+                            src={project.cover_image}
+                            muted
+                            loop
+                            autoPlay
+                            playsInline
+                            className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                          />
+                        ) : (
+                          <Image
+                            src={project.cover_image}
+                            alt={project.title}
+                            fill
+                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                            className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                          />
+                        )}
 
                         <div className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-all duration-300">
                           <ArrowUpRight className="w-4 h-4 text-[#c7cb2d]" />

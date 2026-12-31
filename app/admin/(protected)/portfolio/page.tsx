@@ -2,6 +2,7 @@
 
 import { AdminPagination } from "@/components/admin/admin-pagination";
 import * as React from "react";
+import { isVideoMediaUrl } from "@/utils/media-helpers";
 import { createClient } from "@/utils/supabase/client";
 import { triggerPushNotification } from "@/utils/push-notifications";
 import {
@@ -143,16 +144,35 @@ export default function AdminPortfolioPage() {
       }));
 
       try {
-        const { blob, dataUrl } = await compressImageFile(file, 1600, 0.82);
-        let finalUrl = dataUrl;
+        const isVideo =
+          file.type.startsWith("video/") ||
+          /\.(mp4|webm|mov|m4v|ogv|ogg)$/i.test(file.name);
 
-        const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/\.[^.]+$/, "") + ".webp";
-        const storagePath = `case-studies/${Date.now()}-${i}-${cleanName}`;
+        let uploadBody: Blob | File;
+        let contentType: string;
+        let finalUrl = "";
+        let storagePath = "";
+
+        if (isVideo) {
+          uploadBody = file;
+          contentType = file.type || "video/mp4";
+          const extMatch = file.name.match(/\.([^.]+)$/);
+          const ext = extMatch ? extMatch[1].toLowerCase() : "mp4";
+          const baseName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/\.[^.]+$/, "");
+          storagePath = `case-studies/${Date.now()}-${i}-${baseName}.${ext}`;
+        } else {
+          const { blob, dataUrl } = await compressImageFile(file, 1600, 0.82);
+          uploadBody = blob;
+          contentType = "image/webp";
+          finalUrl = dataUrl;
+          const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/\.[^.]+$/, "") + ".webp";
+          storagePath = `case-studies/${Date.now()}-${i}-${cleanName}`;
+        }
 
         for (const bucketName of ["media", "portfolio", "public", "assets"]) {
           const { data: upData, error: upErr } = await supabase.storage
             .from(bucketName)
-            .upload(storagePath, blob, { contentType: "image/webp", upsert: true });
+            .upload(storagePath, uploadBody, { contentType, upsert: true });
 
           if (!upErr && upData?.path) {
             const { data: pubUrl } = supabase.storage.from(bucketName).getPublicUrl(upData.path);
@@ -163,7 +183,7 @@ export default function AdminPortfolioPage() {
           }
         }
 
-        uploadedUrls.push(finalUrl);
+        if (finalUrl) uploadedUrls.push(finalUrl);
       } catch (err) {
         const fallbackUrl = await new Promise<string>((res) => {
           const r = new FileReader();
@@ -622,14 +642,14 @@ export default function AdminPortfolioPage() {
                     Project Gallery ({form.images.length} {form.images.length === 1 ? "photo" : "photos"})
                   </span>
                   <span className="text-[11px] text-[var(--text-muted)]">
-                    Upload multiple photos; click any thumbnail to set as Cover.
+                    Upload photos or videos (.mp4, .webm, .mov); click any thumbnail to set as Cover.
                   </span>
                 </div>
                 <label className="px-3.5 py-2 rounded-xl bg-[#c7cb2d] text-black text-xs font-bold cursor-pointer flex items-center gap-1.5 shrink-0 hover:opacity-90 transition">
                   <Plus className="w-3.5 h-3.5" /> Add Photos
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/*,video/mp4,video/webm,video/quicktime,video/*"
                     multiple
                     onChange={handleMultiImageUpload}
                     disabled={uploadState.active}
@@ -673,13 +693,30 @@ export default function AdminPortfolioPage() {
                           isCover ? "border-[#c7cb2d]" : "border-transparent"
                         }`}
                       >
-                        <img
-                          src={imgUrl}
-                          alt={`Gallery ${idx + 1}`}
-                          onClick={() => setAsCover(imgUrl)}
-                          className="w-full h-full object-cover cursor-pointer"
-                          title="Click to set as primary cover photo"
-                        />
+                        {isVideoMediaUrl(imgUrl) ? (
+                          <div className="relative w-full h-full" onClick={() => setAsCover(imgUrl)}>
+                            <video
+                              src={imgUrl}
+                              muted
+                              loop
+                              autoPlay
+                              playsInline
+                              className="w-full h-full object-cover cursor-pointer"
+                              title="Click to set as primary cover video"
+                            />
+                            <span className="absolute top-1 left-1 px-1 py-0.5 rounded bg-black/80 text-[#c7cb2d] text-[7px] font-mono font-bold uppercase">
+                              Video
+                            </span>
+                          </div>
+                        ) : (
+                          <img
+                            src={imgUrl}
+                            alt={`Gallery ${idx + 1}`}
+                            onClick={() => setAsCover(imgUrl)}
+                            className="w-full h-full object-cover cursor-pointer"
+                            title="Click to set as primary cover photo"
+                          />
+                        )}
                         {isCover && (
                           <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-[#c7cb2d] text-black text-[8px] font-mono font-bold uppercase">
                             Cover
@@ -772,7 +809,18 @@ export default function AdminPortfolioPage() {
                     <div>
                       <div className="relative h-40 bg-[var(--bg-main)]">
                         {displayCover ? (
-                          <img src={displayCover} alt={item.title} className="w-full h-full object-cover" />
+                          {isVideoMediaUrl(displayCover) ? (
+                            <video
+                              src={displayCover}
+                              muted
+                              loop
+                              autoPlay
+                              playsInline
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <img src={displayCover} alt={item.title} className="w-full h-full object-cover" />
+                          )}
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-xs text-[var(--text-dim)]">
                             No Cover
