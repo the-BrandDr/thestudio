@@ -12,6 +12,7 @@ import {
 } from "@/components/admin/voucher-suite-enhancements";
 import { resolveAuthenticatedStaff, isExecutiveDirector, STUDIO_SERVICE_CATEGORIES, VOUCHER_CATEGORIES, getVoucherStageMeta } from "@/utils/resolve-current-staff";
 import * as React from "react";
+import { buildUnifiedLedgerEntries, computeLedgerTotals, matchesFinancePeriod, type FinancePeriodKey } from "@/utils/finance-ledger";
 import { createClient } from "@/utils/supabase/client";
 import { triggerPushNotification } from "@/utils/push-notifications";
 import TaxComplianceSuite from "@/components/admin/tax-compliance-suite";
@@ -499,62 +500,39 @@ export default function EnterpriseFinanceSuite() {
     currentUser?.job_title?.toLowerCase().includes("finance") ||
     myPerms.includes("head_of_finance");
 
+  const [financePeriod, setFinancePeriod] = React.useState<FinancePeriodKey>("all");
+  const [financeCustomStart, setFinanceCustomStart] = React.useState("");
+  const [financeCustomEnd, setFinanceCustomEnd] = React.useState("");
+
+  const periodProjects = React.useMemo(
+    () => (projectsSales || []).filter((p: any) => matchesFinancePeriod(p.created_at || p.date, financePeriod, financeCustomStart, financeCustomEnd)),
+    [projectsSales, financePeriod, financeCustomStart, financeCustomEnd]
+  );
+  const periodInvoices = React.useMemo(
+    () => (invoices || []).filter((i: any) => matchesFinancePeriod(i.issue_date || i.created_at, financePeriod, financeCustomStart, financeCustomEnd)),
+    [invoices, financePeriod, financeCustomStart, financeCustomEnd]
+  );
+  const periodReceipts = React.useMemo(
+    () => (receipts || []).filter((r: any) => matchesFinancePeriod(r.issue_date || r.created_at, financePeriod, financeCustomStart, financeCustomEnd)),
+    [receipts, financePeriod, financeCustomStart, financeCustomEnd]
+  );
+  const periodVouchers = React.useMemo(
+    () => (vouchers || []).filter((v: any) => matchesFinancePeriod(v.created_at || v.date, financePeriod, financeCustomStart, financeCustomEnd)),
+    [vouchers, financePeriod, financeCustomStart, financeCustomEnd]
+  );
+  const periodPayroll = React.useMemo(
+    () => (payrollList || []).filter((p: any) => matchesFinancePeriod(p.created_at || p.pay_date, financePeriod, financeCustomStart, financeCustomEnd)),
+    [payrollList, financePeriod, financeCustomStart, financeCustomEnd]
+  );
+
   // ============================================================================
   // UNIFIED PROJECTS & PAID INVOICES LIST + ZERO-DUPLICATION FINANCIAL MATH
   // ============================================================================
   // Any invoice not already linked to a studio_project is merged into the unified Projects view
-  const unifiedProjects = React.useMemo(() => {
-    const list = [...projectsSales];
-    const existingCodes = new Set(list.map((p) => p.project_code));
-    const existingIds = new Set(list.map((p) => p.id));
-
-    invoices.forEach((inv) => {
-      if (!inv.project_id || !existingIds.has(inv.project_id)) {
-        if (!existingCodes.has(inv.invoice_no)) {
-          const paidAmt = Number(inv.amount_paid || (inv.status === "paid" ? inv.total_amount : 0));
-          const totalAmt = Number(inv.total_amount || 0);
-          list.push({
-            id: inv.id,
-            isFromInvoice: true,
-            project_code: inv.invoice_no,
-            project_name: inv.project_title,
-            client_name: inv.client_name,
-            client_company: inv.client_company,
-            client_email: inv.client_email,
-            service_category: "Invoiced Project",
-            sale_type: "Invoice",
-            contract_value: totalAmt,
-            amount_paid: paidAmt,
-            status: paidAmt >= totalAmt && totalAmt > 0 ? "completed" : paidAmt > 0 ? "in_progress" : "lead",
-            created_at: inv.created_at,
-          });
-        }
-      }
-    });
-
-    // Also include standalone manual receipts (that had no project_id and no invoice_id)
-    receipts.forEach((rct) => {
-      if (!rct.project_id && !rct.invoice_id && !existingCodes.has(rct.receipt_no)) {
-        list.push({
-          id: rct.id,
-          isFromReceipt: true,
-          project_code: rct.receipt_no,
-          project_name: rct.project_title,
-          client_name: rct.client_name,
-          client_company: rct.client_company,
-          client_email: rct.client_email,
-          service_category: "Direct Receipt",
-          sale_type: "Manual Receipt",
-          contract_value: Number(rct.total_contract_amount || rct.amount_received || 0),
-          amount_paid: Number(rct.amount_received || 0),
-          status: Number(rct.balance_remaining || 0) <= 0 ? "completed" : "in_progress",
-          created_at: rct.created_at,
-        });
-      }
-    });
-
-    return list;
-  }, [projectsSales, invoices, receipts]);
+  const unifiedProjects = React.useMemo(
+    () => buildUnifiedLedgerEntries(periodProjects, periodInvoices, periodReceipts),
+    [periodProjects, periodInvoices, periodReceipts]
+  );
 
   const filteredProjects = (projectsSales || []).filter((sale: any) => {
     if (projectFilter === "all") return true;
@@ -575,9 +553,7 @@ export default function EnterpriseFinanceSuite() {
   });
 
   // Non-duplicated Total Inflow, Sales Pipeline, and Unpaid Balance:
-  const totalInflow = unifiedProjects.reduce((sum, p) => sum + Number(p.amount_paid || 0), 0);
-  const salesPipelineTotal = unifiedProjects.reduce((sum, p) => sum + Number(p.contract_value || 0), 0);
-  const unpaidProjectBalance = Math.max(0, salesPipelineTotal - totalInflow);
+  const { totalInflow, salesPipelineTotal, unpaidBalance: unpaidProjectBalance } = computeLedgerTotals(unifiedProjects);
   const paidVouchersTotal = vouchers.filter((v) => v.status === "paid").reduce((a, b) => a + Number(b.amount || 0), 0);
 
   // --- RECORD PROJECT / SALE ---
@@ -1379,7 +1355,7 @@ export default function EnterpriseFinanceSuite() {
             { id: "sales", label: "Projects & Sales", icon: Briefcase, badge: unifiedProjects.length },
             { id: "billing", label: "Billing", icon: FileSpreadsheet, badge: invoices.length },
             { id: "receipts", label: "Receipts", icon: Receipt, badge: receipts.length },
-          { id: "expenses", label: `Direct Expenses (${(vouchers || []).filter((v: any) => getVoucherStageMeta(v).isDirectExpense).length})`, icon: TrendingDown },
+          { id: "expenses", label: `Direct Expenses (${(periodVouchers || []).filter((v: any) => getVoucherStageMeta(v).isDirectExpense).length})`, icon: TrendingDown },
             { id: "vouchers", label: `Staff Vouchers (${(vouchers || []).filter((v: any) => !getVoucherStageMeta(v).isDirectExpense).length})`, icon: Receipt },
             { id: "payroll", label: "Payroll", icon: Users, badge: payrollList.length },
             { id: "tax", label: "Tax", icon: ShieldAlert, badge: taxList.filter(t => t.status !== "remitted").length },
@@ -1431,15 +1407,13 @@ export default function EnterpriseFinanceSuite() {
                 <ArrowDownRight className="w-4 h-4 text-red-400" />
               </div>
               <p className="text-2xl font-display font-bold">₦{(
-                  (vouchers || [])
-                    .filter((v: any) => getVoucherStageMeta(v).isDisbursedOutflow)
+                  (periodVouchers || []).filter((v: any) => getVoucherStageMeta(v).isDisbursedOutflow)
                     .reduce((s: number, v: any) => s + Number(String(v.amount || 0).replace(/[^0-9.-]+/g, "")), 0) +
-                  (payrollList || [])
-                    .filter((p: any) => ["disbursed", "paid", "completed"].includes(String(p.status || p.payment_status || "").toLowerCase()))
+                  (periodPayroll || []).filter((p: any) => ["disbursed", "paid", "completed"].includes(String(p.status || p.payment_status || "").toLowerCase()))
                     .reduce((s: number, p: any) => s + Number(String(p.net_pay ?? p.amount_paid ?? p.salary ?? p.gross_pay ?? 0).replace(/[^0-9.-]+/g, "")), 0)
                 ).toLocaleString()}</p>
               <p className="text-[10px] font-mono text-[var(--text-dim)] pt-1">
-                Expenses: ₦{(vouchers || []).filter((v: any) => getVoucherStageMeta(v).isDirectExpense).reduce((s: number, v: any) => s + Number(String(v.amount || 0).replace(/[^0-9.-]+/g, "")), 0).toLocaleString()} • Vouchers: ₦{(vouchers || []).filter((v: any) => getVoucherStageMeta(v).isDisbursedVoucher).reduce((s: number, v: any) => s + Number(String(v.amount || 0).replace(/[^0-9.-]+/g, "")), 0).toLocaleString()} • Salary Paid: ₦{(payrollList || []).filter((p: any) => ["disbursed", "paid", "completed"].includes(String(p.status || p.payment_status || "").toLowerCase())).reduce((s: number, p: any) => s + Number(String(p.net_pay ?? p.amount_paid ?? p.salary ?? p.gross_pay ?? 0).replace(/[^0-9.-]+/g, "")), 0).toLocaleString()}
+                Expenses: ₦{(periodVouchers || []).filter((v: any) => getVoucherStageMeta(v).isDirectExpense).reduce((s: number, v: any) => s + Number(String(v.amount || 0).replace(/[^0-9.-]+/g, "")), 0).toLocaleString()} • Vouchers: ₦{(periodVouchers || []).filter((v: any) => getVoucherStageMeta(v).isDisbursedVoucher).reduce((s: number, v: any) => s + Number(String(v.amount || 0).replace(/[^0-9.-]+/g, "")), 0).toLocaleString()} • Salary Paid: ₦{(periodPayroll || []).filter((p: any) => ["disbursed", "paid", "completed"].includes(String(p.status || p.payment_status || "").toLowerCase())).reduce((s: number, p: any) => s + Number(String(p.net_pay ?? p.amount_paid ?? p.salary ?? p.gross_pay ?? 0).replace(/[^0-9.-]+/g, "")), 0).toLocaleString()}
               </p>
             </div>
 
@@ -1452,11 +1426,9 @@ export default function EnterpriseFinanceSuite() {
                 ₦{(
                   Number(totalInflow || 0) -
                   (
-                    (vouchers || [])
-                      .filter((v: any) => getVoucherStageMeta(v).isDisbursedOutflow)
+                    (periodVouchers || []).filter((v: any) => getVoucherStageMeta(v).isDisbursedOutflow)
                       .reduce((s: number, v: any) => s + Number(String(v.amount || 0).replace(/[^0-9.-]+/g, "")), 0) +
-                    (payrollList || [])
-                      .filter((p: any) => ["disbursed", "paid", "completed"].includes(String(p.status || p.payment_status || "").toLowerCase()))
+                    (periodPayroll || []).filter((p: any) => ["disbursed", "paid", "completed"].includes(String(p.status || p.payment_status || "").toLowerCase()))
                       .reduce((s: number, p: any) => s + Number(String(p.net_pay ?? p.amount_paid ?? p.salary ?? p.gross_pay ?? 0).replace(/[^0-9.-]+/g, "")), 0)
                   )
                 ).toLocaleString()}

@@ -2,6 +2,7 @@
 
 import WhatsAppWorkplaceChat, { computeTotalUnreadChatCount } from "@/components/admin/whatsapp-workplace-chat";
 import * as React from "react";
+import { buildUnifiedLedgerEntries, computeLedgerTotals } from "@/utils/finance-ledger";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/client";
 import {
@@ -1263,29 +1264,16 @@ export default function AdminOverviewAndOpenSpacePage() {
     const leavesInWindow = (execData.allLeaves || []).filter((l) => matchesDateFilter(getRowDate(l)));
     const inquiriesInWindow = (execData.inquiries || []).filter((inq) => matchesDateFilter(getRowDate(inq)));
 
-    // Calculate Inflow & Unpaid Pipeline across Projects, Invoices, and Receipts
-    const projectClearedTotal = projectsInWindow.reduce((acc, p) => acc + getRowClearedAmount(p), 0);
-    const projectUnpaidTotal = projectsInWindow.reduce(
-      (acc, p) => acc + Math.max(0, getRowTotalValue(p) - getRowClearedAmount(p)),
-      0
+    // Single-source-of-truth zero-duplication Inflow & Pipeline (matches Finance Desk 1:1)
+    const unifiedLedger = buildUnifiedLedgerEntries(
+      projectsInWindow,
+      invoicesInWindow,
+      receiptsInWindow
     );
-
-    const invoiceClearedTotal = invoicesInWindow.reduce((acc, i) => acc + getRowClearedAmount(i), 0);
-    const invoiceUnpaidTotal = invoicesInWindow.reduce(
-      (acc, i) => acc + Math.max(0, getRowTotalValue(i) - getRowClearedAmount(i)),
-      0
-    );
-
-    const receiptClearedTotal = receiptsInWindow.reduce(
-      (acc, r) => acc + Math.max(toNum(r?.amount_received), toNum(r?.amount_paid), toNum(r?.amount), toNum(r?.total)),
-      0
-    );
-
-    // Avoid double-counting if receipts mirror paid invoices, while capturing all distinct inflows
-    const combinedProjectAndInvoiceInflow = projectClearedTotal + invoiceClearedTotal;
-    const totalInflow = Math.max(combinedProjectAndInvoiceInflow, receiptClearedTotal);
-    const receivablesPipeline = projectUnpaidTotal + invoiceUnpaidTotal;
-    const totalBilledVolume = totalInflow + receivablesPipeline;
+    const ledgerTotals = computeLedgerTotals(unifiedLedger);
+    const totalInflow = ledgerTotals.totalInflow;
+    const receivablesPipeline = ledgerTotals.unpaidBalance;
+    const totalBilledVolume = ledgerTotals.salesPipelineTotal;
 
     // Outflow (Approved/Cleared Vouchers + Direct Expenses + Disbursed Payroll)
     const disbursedVouchersAndExpenses = vouchersInWindow.filter((v) => getVoucherStageMeta(v).isDisbursedOutflow);
@@ -1410,34 +1398,14 @@ export default function AdminOverviewAndOpenSpacePage() {
       return ym;
     };
 
-    projectsInWindow.forEach((p) => {
-      const val = getRowClearedAmount(p);
+    unifiedLedger.forEach((entry) => {
+      const val = Number(entry.amount_paid || 0);
       if (val > 0) {
-        const k = resolveBucketKey(getRowDate(p));
+        const k = resolveBucketKey(getRowDate(entry.raw || entry));
         const bucket = months.find((x) => x.key === k) || months[months.length - 1];
         if (bucket) bucket.inflow += val;
       }
     });
-
-    invoicesInWindow.forEach((inv) => {
-      const val = getRowClearedAmount(inv);
-      if (val > 0) {
-        const k = resolveBucketKey(getRowDate(inv));
-        const bucket = months.find((x) => x.key === k) || months[months.length - 1];
-        if (bucket) bucket.inflow += val;
-      }
-    });
-
-    if (combinedProjectAndInvoiceInflow === 0 && receiptClearedTotal > 0) {
-      receiptsInWindow.forEach((rec) => {
-        const val = Math.max(toNum(rec?.amount_received), toNum(rec?.amount_paid), toNum(rec?.amount));
-        if (val > 0) {
-          const k = resolveBucketKey(getRowDate(rec));
-          const bucket = months.find((x) => x.key === k) || months[months.length - 1];
-          if (bucket) bucket.inflow += val;
-        }
-      });
-    }
 
     disbursedVouchersAndExpenses
       .forEach((v) => {

@@ -2,6 +2,7 @@
 
 import WhatsAppWorkplaceChat, { computeTotalUnreadChatCount } from "@/components/admin/whatsapp-workplace-chat";
 import * as React from "react";
+import { buildUnifiedLedgerEntries, computeLedgerTotals } from "@/utils/finance-ledger";
 import Link from "next/link";
 import { createClient } from "@/utils/supabase/client";
 import {
@@ -1273,32 +1274,16 @@ export default function AdminOverviewAndOpenSpacePage() {
       return true;
     });
 
-    const projectClearedTotal = projectsInWindow.reduce((acc, p) => acc + getRowClearedAmount(p), 0);
-    const projectUnpaidTotal = projectsInWindow.reduce(
-      (acc, p) => acc + Math.max(0, getRowTotalValue(p) - getRowClearedAmount(p)),
-      0
+    // Single-source-of-truth zero-duplication Inflow & Pipeline (matches Finance Desk 1:1)
+    const unifiedLedger = buildUnifiedLedgerEntries(
+      projectsInWindow,
+      invoicesInWindow,
+      receiptsInWindow
     );
-
-    const invoiceClearedTotal = invoicesInWindow.reduce((acc, i) => acc + getRowClearedAmount(i), 0);
-    const invoiceUnpaidTotal = invoicesInWindow.reduce(
-      (acc, i) => acc + Math.max(0, getRowTotalValue(i) - getRowClearedAmount(i)),
-      0
-    );
-
-    const standaloneReceiptClearedTotal = standaloneReceiptsInWindow.reduce(
-      (acc, r) => acc + Math.max(toNum(r?.amount_received), toNum(r?.amount_paid), toNum(r?.amount), toNum(r?.total)),
-      0
-    );
-
-    const receiptClearedTotal = receiptsInWindow.reduce(
-      (acc, r) => acc + Math.max(toNum(r?.amount_received), toNum(r?.amount_paid), toNum(r?.amount), toNum(r?.total)),
-      0
-    );
-
-    const combinedProjectAndInvoiceInflow = projectClearedTotal + invoiceClearedTotal + standaloneReceiptClearedTotal;
-    const totalInflow = Math.max(combinedProjectAndInvoiceInflow, receiptClearedTotal);
-    const receivablesPipeline = projectUnpaidTotal + invoiceUnpaidTotal;
-    const totalBilledVolume = totalInflow + receivablesPipeline;
+    const ledgerTotals = computeLedgerTotals(unifiedLedger);
+    const totalInflow = ledgerTotals.totalInflow;
+    const receivablesPipeline = ledgerTotals.unpaidBalance;
+    const totalBilledVolume = ledgerTotals.salesPipelineTotal;
 
     // Outflow (Approved/Cleared Vouchers + Direct Expenses + Disbursed Payroll)
     const disbursedVouchersAndExpenses = vouchersInWindow.filter((v) => getVoucherStageMeta(v).isDisbursedOutflow);
