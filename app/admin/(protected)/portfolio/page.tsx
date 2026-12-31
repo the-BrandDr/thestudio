@@ -809,7 +809,7 @@ export default function AdminPortfolioPage() {
                     <div>
                       <div className="relative h-40 bg-[var(--bg-main)]">
                         {displayCover ? (
-                          {isVideoMediaUrl(displayCover) ? (
+                          isVideoMediaUrl(displayCover) ? (
                             <video
                               src={displayCover}
                               muted
@@ -820,7 +820,7 @@ export default function AdminPortfolioPage() {
                             />
                           ) : (
                             <img src={displayCover} alt={item.title} className="w-full h-full object-cover" />
-                          )}
+                          )
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-xs text-[var(--text-dim)]">
                             No Cover

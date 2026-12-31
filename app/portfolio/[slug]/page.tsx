@@ -440,7 +440,7 @@ export default function PortfolioCaseStudyDetailPage() {
                         <div>
                           <div className="relative h-48 bg-[var(--bg-main)] overflow-hidden">
                             {relCover ? (
-                              {isVideoMediaUrl(relCover) ? (
+                              isVideoMediaUrl(relCover) ? (
                                 <video
                                   src={relCover}
                                   muted
@@ -455,7 +455,7 @@ export default function PortfolioCaseStudyDetailPage() {
                                   alt={rel.title}
                                   className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                                 />
-                              )}
+                              )
                             ) : null}
                             <span className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-md bg-black/75 text-white text-[10px] font-mono">
                               {relCount} {relCount === 1 ? "photo" : "photos"}
